@@ -31,7 +31,7 @@ export default function Intro() {
           exit={{ y: "-100%" }}
           transition={{ duration: 0.9, ease: [0.76, 0, 0.24, 1] }}
         >
-          <span className="font-mono text-xs uppercase tracking-[0.2em] text-[#a9a6a0]">Fenil Khatri — Portfolio</span>
+          <span className="flex flex-col gap-1 font-mono text-xs uppercase tracking-[0.2em] text-[#a9a6a0]"><span className="text-[#f2efea]">Fenil Khatri</span>Full-stack engineer</span>
           <span className="font-display text-[22vw] leading-[0.8] text-[#f2efea] sm:text-[14vw]">
             {String(count).padStart(3, "0")}
           </span>

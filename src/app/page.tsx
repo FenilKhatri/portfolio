@@ -2,7 +2,8 @@ import Intro from "@/components/redesign/Intro";
 import Nav from "@/components/redesign/Nav";
 import Hero from "@/components/redesign/Hero";
 import Work from "@/components/redesign/Work";
-import { Contact, Experience, Stack, Ticker } from "@/components/redesign/Sections";
+import { Capabilities, Contact, Experience, Principles } from "@/components/redesign/Sections";
+import { CommandMenu, Cursor, SmoothScroll } from "@/components/redesign/Chrome";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -44,15 +45,18 @@ export const metadata: Metadata = {
 
 export default function Home() {
   return (
-    <div className="rd min-h-screen">
+    <div className="rd grain min-h-screen">
+      <SmoothScroll />
+      <Cursor />
+      <CommandMenu />
       <Intro />
       <Nav />
       <main>
         <Hero />
-        <Ticker />
         <Work />
+        <Principles />
+        <Capabilities />
         <Experience />
-        <Stack />
         <Contact />
       </main>
     </div>

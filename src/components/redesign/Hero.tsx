@@ -6,65 +6,76 @@ import ParticlePortrait from "./ParticlePortrait";
 import { profile } from "@/data/profile";
 
 const ease = [0.16, 1, 0.3, 1] as const;
-const INTRO = 1.5; // seconds, waits for the opening curtain
+const INTRO = 1.5; // waits for the opening curtain
 
 export default function Hero() {
   const reduce = useReducedMotion();
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const nameY = useTransform(scrollYProgress, [0, 1], ["0%", "-35%"]);
+  const textY = useTransform(scrollYProgress, [0, 1], ["0%", "-25%"]);
   const fade = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
 
   const rise = (d: number) =>
-    reduce
-      ? {}
-      : { initial: { y: "110%" }, animate: { y: "0%" }, transition: { duration: 1.1, delay: INTRO + d, ease } };
+    reduce ? {} : { initial: { y: "110%" }, animate: { y: "0%" }, transition: { duration: 1.1, delay: INTRO + d, ease } };
   const fadeIn = (d: number) =>
-    reduce
-      ? {}
-      : { initial: { opacity: 0, y: 24 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.9, delay: INTRO + d, ease } };
+    reduce ? {} : { initial: { opacity: 0, y: 20 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.9, delay: INTRO + d, ease } };
+
+  const meta = [
+    { k: "Currently", v: "Prestious IT Solutions" },
+    { k: "Focus", v: "Next.js · Node · TypeScript" },
+    { k: "Status", v: "Open to full-time roles", live: true },
+  ];
 
   return (
-    <section ref={ref} id="home" className="relative overflow-hidden bg-[radial-gradient(ellipse_70%_60%_at_70%_55%,#1f0e08_0%,#0b0b0b_70%)]">
-      <div className="relative mx-auto flex min-h-svh max-w-350 flex-col px-5 pt-24 pb-10 sm:px-10 lg:pt-28">
-        {/* 3D particle portrait — your original photo, background included */}
+    <section ref={ref} id="home" className="relative overflow-hidden">
+      {/* hairline grid */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-size-[calc(100%/6)_100%]" />
+      <div aria-hidden="true" className="pointer-events-none absolute top-1/2 right-[-10%] h-[70vh] w-[70vh] -translate-y-1/2 rounded-full bg-accent/10 blur-[120px]" />
+
+      <div className="relative mx-auto flex min-h-svh max-w-350 flex-col px-5 pt-24 pb-8 sm:px-10 lg:pt-28">
         <motion.div
           style={{ opacity: reduce ? 1 : fade }}
-          className="relative mx-auto aspect-square w-full max-w-130 lg:absolute lg:top-0 lg:right-0 lg:bottom-0 lg:mx-0 lg:aspect-auto lg:w-[58%] lg:max-w-none"
+          className="relative mx-auto aspect-square w-full max-w-130 lg:absolute lg:top-0 lg:right-0 lg:bottom-0 lg:mx-0 lg:aspect-auto lg:w-[56%] lg:max-w-none"
+          data-cursor="Hover"
         >
           <ParticlePortrait src="/images/profile/image.png" />
-          <span className="pointer-events-none absolute top-28 right-6 hidden font-mono text-[11px] tracking-widest text-[#a9a6a0] lg:block">
-            [ move your cursor ]
+          <span className="pointer-events-none absolute right-6 bottom-28 z-20 hidden font-mono text-[11px] tracking-widest text-[#a9a6a0] lg:block">
+            ( hover to resolve )
           </span>
         </motion.div>
 
-        {/* Name */}
-        <motion.h1
-          style={{ y: reduce ? 0 : nameY }}
-          aria-label={profile.name}
-          className="font-display pointer-events-none relative z-10 mt-6 text-[25vw] leading-[0.88] uppercase text-[#f2efea] sm:text-[20vw] lg:mt-10 lg:text-[min(15vw,250px)]"
-        >
-          <span className="block overflow-hidden"><motion.span className="block" {...rise(0)}>Fenil</motion.span></span>
-          <span className="block overflow-hidden"><motion.span className="block text-transparent [-webkit-text-stroke:1.5px_#f2efea] lg:[-webkit-text-stroke:2px_#f2efea]" {...rise(0.1)}>Khatri</motion.span></span>
-        </motion.h1>
+        <motion.div style={{ y: reduce ? 0 : textY }} className="relative z-10 mt-8 lg:mt-6 lg:max-w-[52%]">
+          <motion.p {...fadeIn(0)} className="mb-6 flex items-center gap-3 font-mono text-xs uppercase tracking-[0.2em] text-[#a9a6a0]">
+            <span className="h-px w-10 bg-accent" /> Full-stack engineer
+          </motion.p>
+          <h1 aria-label={`${profile.name} — I engineer web products that feel effortless.`} className="font-display text-[15vw] leading-[0.9] text-[#f2efea] sm:text-[11vw] lg:text-[min(6.4vw,104px)]">
+            <span className="block overflow-hidden pb-[0.06em]"><motion.span className="block" {...rise(0)}>I engineer</motion.span></span>
+            <span className="block overflow-hidden pb-[0.06em]"><motion.span className="block" {...rise(0.08)}>web products</motion.span></span>
+            <span className="block overflow-hidden pb-[0.1em]"><motion.span className="font-serif-i block text-accent" {...rise(0.16)}>that feel effortless.</motion.span></span>
+          </h1>
+          <motion.p {...fadeIn(0.35)} className="mt-8 max-w-md text-lg leading-relaxed text-[#bfbab2]">
+            I&rsquo;m <span className="text-[#f2efea]">Fenil Khatri</span> — I build production MERN and Next.js products end to end, from the data model to the last frame of motion.
+          </motion.p>
+          <motion.div {...fadeIn(0.5)} className="mt-9 flex flex-wrap items-center gap-3">
+            <a href="#work" className="group inline-flex min-h-13 items-center gap-3 rounded-full bg-[#f2efea] px-7 text-[15px] font-medium text-[#0b0b0b] transition hover:bg-accent">
+              View case studies <span className="transition group-hover:translate-x-1">→</span>
+            </a>
+            <a href={profile.resumeURL} target="_blank" rel="noreferrer" className="inline-flex min-h-13 items-center rounded-full border border-white/20 px-7 text-[15px] text-[#f2efea] hover:border-white/60">
+              Résumé
+            </a>
+          </motion.div>
+        </motion.div>
 
-        {/* Bottom row */}
-        <div className="relative z-10 mt-10 flex flex-col gap-8 lg:mt-auto lg:max-w-[46%]">
-          <motion.div {...fadeIn(0.35)} className="flex flex-col gap-4">
-            <span className="font-mono text-xs uppercase tracking-[0.18em] text-accent">Full-stack developer · MERN</span>
-            <p className="max-w-md text-lg leading-relaxed text-[#d6d2cb]">
-              I design and ship web products end to end — from the Mongo schema to the last pixel of motion.
-            </p>
-          </motion.div>
-          <motion.div {...fadeIn(0.5)} className="flex flex-wrap items-center gap-4">
-            <a href="#work" className="inline-flex min-h-13 items-center gap-3 bg-accent px-7 font-semibold text-[#0b0705] transition-transform hover:-translate-y-0.5">
-              See selected work ↘
-            </a>
-            <a href={profile.resumeURL} target="_blank" rel="noreferrer" className="inline-flex min-h-13 items-center border border-white/25 px-7 font-mono text-xs uppercase tracking-[0.14em] text-[#f2efea] hover:border-accent hover:text-accent">
-              Résumé ↗
-            </a>
-          </motion.div>
-        </div>
+        <motion.dl {...fadeIn(0.65)} className="relative z-10 mt-14 grid grid-cols-1 gap-5 border-t border-white/10 pt-6 sm:grid-cols-3 lg:mt-auto lg:max-w-[52%]">
+          {meta.map((m) => (
+            <div key={m.k} className="flex flex-col gap-1.5">
+              <dt className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#7e7b76]">{m.k}</dt>
+              <dd className="flex items-center gap-2 text-sm text-[#e7e3dc]">
+                {m.live && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />}{m.v}
+              </dd>
+            </div>
+          ))}
+        </motion.dl>
       </div>
     </section>
   );

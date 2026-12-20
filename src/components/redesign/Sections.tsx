@@ -1,64 +1,23 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
-import { jobs, stackGroups, ticker } from "@/data/redesign";
+import { toast } from "sonner";
+import { capabilities, jobs, principles } from "@/data/redesign";
 import { contact } from "@/data/contact";
 import { MaskLines, Reveal } from "./Reveal";
+import { SectionHead } from "./Work";
 
-export function Ticker() {
-  const reduce = useReducedMotion();
-  const row = [...ticker, ...ticker];
+export function Principles() {
   return (
-    <div aria-hidden="true" className="overflow-hidden border-y border-white/10 py-5">
-      <motion.div
-        className="font-display flex w-max gap-10 text-3xl uppercase text-[#8e8b86] sm:text-4xl"
-        animate={reduce ? undefined : { x: ["0%", "-50%"] }}
-        transition={{ duration: 38, ease: "linear", repeat: Infinity }}
-      >
-        {row.map((t, i) => (
-          <span key={i} className="flex items-center gap-10">
-            {t}<span className="text-accent">✕</span>
-          </span>
-        ))}
-      </motion.div>
-    </div>
-  );
-}
-
-export function Experience() {
-  return (
-    <section id="experience" className="mx-auto flex max-w-350 flex-col gap-12 px-5 pt-36 pb-10 sm:px-10 lg:pt-44">
-      <h2 className="font-display text-[18vw] leading-[0.88] uppercase sm:text-[12vw] lg:text-[140px]">
-        <MaskLines lines={["Where I've", <span key="s" className="text-accent">shipped</span>]} />
-      </h2>
-      <ol className="border-t border-white/15">
-        {jobs.map((j, i) => (
-          <li key={j.org} className="border-b border-white/15">
-            <Reveal delay={i * 0.06} y={30} className="grid gap-3 py-7 md:grid-cols-[1.1fr_1.4fr_auto] md:items-baseline md:gap-8">
-              <span className="font-display text-3xl uppercase leading-none sm:text-4xl">{j.org}</span>
-              <span className="text-[15px] leading-relaxed text-[#a9a6a0]">{j.what}</span>
-              <span className={`font-mono text-xs uppercase tracking-widest ${j.current ? "text-accent" : "text-[#a9a6a0]"}`}>{j.when}</span>
-            </Reveal>
-          </li>
-        ))}
-      </ol>
-      <Reveal className="font-mono text-xs uppercase tracking-widest text-[#8e8b86]">
-        B.E. · S. P. B. Patel Engineering College · 2022 — 2026
-      </Reveal>
-    </section>
-  );
-}
-
-export function Stack() {
-  return (
-    <section className="mx-auto max-w-350 px-5 pt-28 pb-10 sm:px-10">
-      <div className="grid gap-px border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
-        {stackGroups.map((g, i) => (
-          <Reveal key={g.label} delay={i * 0.08} y={40} className="flex h-full flex-col gap-5 bg-[#0b0b0b] p-7">
-            <span className="font-mono text-xs uppercase tracking-[0.16em] text-accent">{g.label}</span>
-            <ul className="flex flex-col gap-2 text-lg text-[#d6d2cb]">
-              {g.items.map((it) => <li key={it}>{it}</li>)}
-            </ul>
+    <section id="principles" className="mx-auto flex max-w-350 flex-col gap-14 px-5 pt-36 sm:px-10 lg:pt-48">
+      <SectionHead index="02" label="Approach" title="How I" accent="build." aside="The habits behind the work — the same ones I bring to a team on day one." />
+      <div className="grid gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 md:grid-cols-2">
+        {principles.map((p, i) => (
+          <Reveal key={p.k} delay={i * 0.06} y={30} className="group flex h-full flex-col gap-10 bg-[#0b0b0b] p-8 transition-colors hover:bg-[#111] lg:p-10">
+            <span className="font-mono text-xs text-accent">{p.k}</span>
+            <div className="flex flex-col gap-3">
+              <h3 className="font-display text-3xl leading-tight lg:text-4xl">{p.title}</h3>
+              <p className="max-w-md text-[15px] leading-relaxed text-[#a9a6a0]">{p.body}</p>
+            </div>
           </Reveal>
         ))}
       </div>
@@ -66,24 +25,85 @@ export function Stack() {
   );
 }
 
-export function Contact() {
+export function Capabilities() {
   return (
-    <section id="contact" className="mx-auto flex max-w-350 flex-col gap-10 px-5 pt-40 pb-14 sm:px-10 lg:pt-52">
-      <Reveal className="font-mono text-xs uppercase tracking-[0.16em] text-[#a9a6a0]">[03] Contact</Reveal>
-      <h2 className="font-display text-[19vw] leading-[0.85] uppercase lg:text-[220px]">
-        <MaskLines lines={["Let's build", <span key="s" className="text-accent">something.</span>]} />
+    <section className="mx-auto flex max-w-350 flex-col gap-14 px-5 pt-36 sm:px-10 lg:pt-48">
+      <SectionHead index="03" label="Capabilities" title="What I" accent="do." />
+      <ul className="border-t border-white/10">
+        {capabilities.map((c, i) => (
+          <li key={c.title} className="border-b border-white/10">
+            <Reveal delay={i * 0.05} y={24} className="grid gap-4 py-8 md:grid-cols-12 md:items-baseline">
+              <span className="font-mono text-xs text-[#7e7b76] md:col-span-1">0{i + 1}</span>
+              <h3 className="font-display text-3xl md:col-span-4 lg:text-[40px]">{c.title}</h3>
+              <p className="text-[15px] leading-relaxed text-[#a9a6a0] md:col-span-4">{c.body}</p>
+              <ul className="flex flex-wrap gap-2 md:col-span-3 md:justify-end">
+                {c.tags.map((t) => <li key={t} className="rounded-full border border-white/10 px-3 py-1 font-mono text-[11px] text-[#bfbab2]">{t}</li>)}
+              </ul>
+            </Reveal>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function Experience() {
+  return (
+    <section id="experience" className="mx-auto flex max-w-350 flex-col gap-14 px-5 pt-36 sm:px-10 lg:pt-48">
+      <SectionHead index="04" label="Experience" title="Where I've" accent="shipped." />
+      <ol className="border-t border-white/10">
+        {jobs.map((j, i) => (
+          <li key={j.org} className="border-b border-white/10">
+            <Reveal delay={i * 0.05} y={24} className="grid gap-3 py-8 md:grid-cols-12 md:items-baseline">
+              <span className={`font-mono text-[11px] uppercase tracking-[0.16em] md:col-span-3 ${j.current ? "text-accent" : "text-[#7e7b76]"}`}>
+                {j.current && <span className="mr-2 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-accent align-middle" />}{j.when}
+              </span>
+              <span className="font-display text-3xl md:col-span-4 lg:text-[36px]">{j.org}</span>
+              <span className="text-[15px] leading-relaxed text-[#a9a6a0] md:col-span-5">{j.what}</span>
+            </Reveal>
+          </li>
+        ))}
+      </ol>
+      <Reveal className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#7e7b76]">
+        Education — B.E., S. P. B. Patel Engineering College · 2022 — 2026
+      </Reveal>
+    </section>
+  );
+}
+
+export function Contact() {
+  const copy = () => {
+    navigator.clipboard?.writeText(contact.email);
+    toast.success("Email copied", { description: contact.email });
+  };
+  return (
+    <section id="contact" className="relative mx-auto flex max-w-350 flex-col gap-12 overflow-hidden px-5 pt-44 pb-12 sm:px-10 lg:pt-56">
+      <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-1/2 h-[60vh] w-[80vw] -translate-x-1/2 rounded-full bg-accent/10 blur-[140px]" />
+      <Reveal y={20} className="relative font-mono text-[11px] uppercase tracking-[0.2em] text-[#7e7b76]">
+        <span className="text-accent">05</span> / Contact
+      </Reveal>
+      <h2 className="font-display relative text-[15vw] leading-[0.9] lg:text-[168px]">
+        <MaskLines lines={["Have a product", <span key="a">in mind? <span className="font-serif-i text-accent">Let&rsquo;s talk.</span></span>]} />
       </h2>
-      <Reveal className="flex flex-col gap-6 border-t border-white/15 pt-8 md:flex-row md:items-center md:justify-between">
-        <a href={`mailto:${contact.email}`} className="break-all text-2xl font-medium hover:text-accent sm:text-4xl">{contact.email} ↗</a>
-        <nav aria-label="Social" className="flex flex-wrap gap-7 font-mono text-xs uppercase tracking-[0.16em]">
-          <a href={contact.github} target="_blank" rel="noreferrer" className="hover:text-accent">GitHub</a>
-          <a href={contact.linkedin} target="_blank" rel="noreferrer" className="hover:text-accent">LinkedIn</a>
-          <a href="https://instagram.com/fenil_khatri_913" target="_blank" rel="noreferrer" className="hover:text-accent">Instagram</a>
+      <Reveal className="relative flex flex-col gap-8 border-t border-white/10 pt-8 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-wrap items-center gap-3">
+          <a href={`mailto:${contact.email}`} className="inline-flex min-h-14 items-center gap-3 rounded-full bg-[#f2efea] px-8 text-base font-medium text-[#0b0b0b] transition hover:bg-accent">
+            Start a conversation →
+          </a>
+          <button onClick={copy} className="inline-flex min-h-14 items-center rounded-full border border-white/20 px-6 font-mono text-xs text-[#d6d2cb] hover:border-white/60">
+            {contact.email} <span className="ml-3 text-[#7e7b76]">copy</span>
+          </button>
+        </div>
+        <nav aria-label="Social" className="flex flex-wrap gap-7 text-sm">
+          <a href={contact.github} target="_blank" rel="noreferrer" className="text-[#a9a6a0] hover:text-white">GitHub ↗</a>
+          <a href={contact.linkedin} target="_blank" rel="noreferrer" className="text-[#a9a6a0] hover:text-white">LinkedIn ↗</a>
+          <a href="https://instagram.com/fenil_khatri_913" target="_blank" rel="noreferrer" className="text-[#a9a6a0] hover:text-white">Instagram ↗</a>
         </nav>
       </Reveal>
-      <footer className="mt-10 flex flex-wrap justify-between gap-4 font-mono text-[11px] uppercase tracking-widest text-[#7e7b76]">
-        <span>© {new Date().getFullYear()} Fenil Khatri</span>
-        <span>Next.js · Three.js · Framer Motion</span>
+      <footer className="relative mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 font-mono text-[11px] uppercase tracking-[0.16em] text-[#7e7b76]">
+        <span>© {new Date().getFullYear()} Fenil Khatri — Designed & engineered in-house</span>
+        <span className="hidden sm:inline">Press <kbd className="rounded border border-white/20 px-1.5 py-0.5">⌘K</kbd> to navigate</span>
+        <a href="https://github.com/FenilKhatri/portfolio" target="_blank" rel="noreferrer" className="hover:text-white">View source ↗</a>
       </footer>
     </section>
   );

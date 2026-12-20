@@ -16,6 +16,7 @@ const vertexShader = /* glsl */ `
   uniform float uProgress;
   uniform float uScatter;
   uniform vec2 uMouse;
+  uniform float uHover;
   uniform float uSize;
   uniform float uPixelRatio;
   attribute vec3 aStart;
@@ -31,15 +32,12 @@ const vertexShader = /* glsl */ `
     t = 1.0 - pow(1.0 - t, 3.0);
     vec3 p = mix(aStart, position, t);
 
-    // gentle breathing once assembled
-    p.z += sin(uTime * 0.9 + aSeed * 40.0) * 0.012 * t;
-
-    // cursor repulsion
-    vec2 d = p.xy - uMouse;
-    float dist = length(d);
-    float force = smoothstep(0.2, 0.0, dist) * 0.09 * t;
-    p.xy += normalize(d + 0.0001) * force;
-    p.z += force * 2.0;
+    // hover: particles flatten and lock into the real photo
+    p.z *= 1.0 - uHover;
+    // gentle breathing + a soft wave around the cursor when not hovered
+    p.z += sin(uTime * 0.9 + aSeed * 40.0) * 0.012 * t * (1.0 - uHover);
+    float dist = length(p.xy - uMouse);
+    p.z += sin(dist * 22.0 - uTime * 4.0) * smoothstep(0.35, 0.0, dist) * 0.025 * t * (1.0 - uHover);
 
     // scroll-out scatter
     vec3 dir = normalize(aStart - position + vec3(0.0001));
@@ -47,13 +45,13 @@ const vertexShader = /* glsl */ `
 
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = uSize * uPixelRatio * (1.0 / -mv.z);
+    gl_PointSize = uSize * mix(1.0, 1.75, uHover) * uPixelRatio * (1.0 / -mv.z);
 
     vColor = aColor;
     // soft vignette so the photo melts into the page
     vec2 c = aUv - 0.5;
-    float edge = 1.0 - smoothstep(0.32, 0.5, max(abs(c.x), abs(c.y)));
-    vAlpha = edge * (0.25 + 0.75 * t) * (1.0 - uScatter * 0.85);
+    float edge = 1.0 - smoothstep(0.31, 0.5, length(c));
+    vAlpha = edge * (0.25 + 0.75 * t) * (1.0 - uScatter * 0.85) * (1.0 - uHover * 0.15);
   }
 `;
 
@@ -71,6 +69,7 @@ const fragmentShader = /* glsl */ `
 
 export default function ParticlePortrait({ src }: { src: string }) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const photoRef = useRef<HTMLDivElement>(null);
   const [fallback, setFallback] = useState(false);
 
   useEffect(() => {
@@ -112,6 +111,7 @@ export default function ParticlePortrait({ src }: { src: string }) {
       uProgress: { value: reduce ? 1 : 0 },
       uScatter: { value: 0 },
       uMouse: { value: new THREE.Vector2(10, 10) },
+      uHover: { value: 0 },
       uSize: { value: 1 },
       uPixelRatio: { value: pr },
     };
@@ -192,10 +192,13 @@ export default function ParticlePortrait({ src }: { src: string }) {
       target.set(nx * halfH * camera.aspect, ny * halfH);
       tilt.set(nx, ny);
     };
-    const onLeave = () => { target.set(10, 10); tilt.set(0, 0); };
+    let hoverTarget = 0;
+    const onEnter = () => { hoverTarget = 1; };
+    const onLeave = () => { target.set(10, 10); tilt.set(0, 0); hoverTarget = 0; };
     if (!reduce) {
       mount.addEventListener("pointermove", onMove);
       mount.addEventListener("pointerleave", onLeave);
+      mount.addEventListener("pointerenter", onEnter);
     }
 
     const onScroll = () => {
@@ -223,6 +226,10 @@ export default function ParticlePortrait({ src }: { src: string }) {
       uniforms.uTime.value = t;
       uniforms.uProgress.value = Math.min(t / 2.6, 1);
       uniforms.uMouse.value.lerp(target, 0.12);
+      const h = uniforms.uHover.value + (hoverTarget - uniforms.uHover.value) * 0.07;
+      uniforms.uHover.value = h;
+      // the sharp photo fades in only once the particles have locked together
+      if (photoRef.current) photoRef.current.style.opacity = String(Math.max(0, (h - 0.35) / 0.65) * Math.min(t / 2.6, 1));
       group.rotation.y += (tilt.x * 0.18 - group.rotation.y) * 0.06;
       group.rotation.x += (-tilt.y * 0.12 - group.rotation.x) * 0.06;
       renderer.render(scene, camera);
@@ -236,6 +243,7 @@ export default function ParticlePortrait({ src }: { src: string }) {
       window.removeEventListener("resize", onResize);
       mount.removeEventListener("pointermove", onMove);
       mount.removeEventListener("pointerleave", onLeave);
+      mount.removeEventListener("pointerenter", onEnter);
       geometry.dispose();
       material.dispose();
       renderer.dispose();
@@ -245,6 +253,13 @@ export default function ParticlePortrait({ src }: { src: string }) {
 
   return (
     <div ref={mountRef} className="relative h-full w-full touch-pan-y" aria-label="Photo of Fenil Khatri" role="img">
+      {!fallback && (
+        <div ref={photoRef} className="pointer-events-none absolute inset-0 z-10 opacity-0" aria-hidden="true">
+          <div className="absolute top-1/2 left-1/2 aspect-square h-full -translate-x-1/2 -translate-y-1/2 [mask-image:radial-gradient(closest-side,black_62%,transparent_100%)]">
+            <Image src={src} alt="" fill sizes="(max-width: 768px) 100vw, 60vw" className="object-cover" />
+          </div>
+        </div>
+      )}
       {fallback && (
         <Image src={src} alt="Fenil Khatri" fill priority className="object-cover [mask-image:radial-gradient(ellipse_at_center,black_55%,transparent_80%)]" sizes="(max-width: 768px) 100vw, 50vw" />
       )}

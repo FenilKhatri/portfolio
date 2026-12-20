@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
-import { JetBrains_Mono, Anton, Inter_Tight } from "next/font/google";
+import { JetBrains_Mono, Anton, Inter_Tight, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 import ReduxProvider from "@/store/Provider";
 import ThemeProvider from "@/store/ThemeProvider";
@@ -21,6 +21,13 @@ const anton = Anton({
   variable: "--font-anton",
   subsets: ["latin"],
   weight: "400",
+});
+
+const instrumentSerif = Instrument_Serif({
+  variable: "--font-instrument-serif",
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
 });
 
 const interTight = Inter_Tight({
@@ -52,12 +59,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geist.variable} ${jetbrainsMono.variable} ${anton.variable} ${interTight.variable} dark antialiased`}
+      className={`${geist.variable} ${jetbrainsMono.variable} ${anton.variable} ${interTight.variable} ${instrumentSerif.variable} dark antialiased`}
     >
       <body className="min-h-screen flex flex-col overflow-x-hidden">
         <ReduxProvider>
           <ThemeProvider>
-            <Toaster position="top-right" />
+            <Toaster position="bottom-center" theme="dark" />
             {children}
           </ThemeProvider>
         </ReduxProvider>

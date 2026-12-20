@@ -4,6 +4,9 @@ export const showcase = [
     type: "Travel platform",
     name: "TravelBharat",
     line: "India's offbeat places — hidden towns and local experiences — explored state by state.",
+    problem: "Travel sites push the same famous spots. Lesser-known places had no structured home, and adding new ones meant editing code.",
+    build: "A content platform with a public site and an admin dashboard, so new states, cities and destinations go live without a deploy.",
+    role: "Solo · Design → API → Deploy",
     features: [
       "Admin dashboard to publish cities and destinations without a deploy",
       "City-wise browsing, galleries and festival guides",
@@ -19,6 +22,9 @@ export const showcase = [
     type: "Care platform",
     name: "ElderNest",
     line: "Book verified caregivers and nurses for parents at home — with families kept in the loop.",
+    problem: "Families booking care for parents need trust, clear payments, and a way out when plans change — without phone calls.",
+    build: "End-to-end booking with Razorpay, a wallet that auto-refunds rejected or changed bookings, Google sign-in and care notes for families.",
+    role: "Solo · Design → API → Deploy",
     features: [
       "Caregiver booking with Razorpay payments",
       "Wallet and automatic refund flow when plans change",
@@ -34,6 +40,9 @@ export const showcase = [
     type: "Multi-vendor marketplace",
     name: "FreshMart",
     line: "A grocery marketplace with three sides: customers shop, vendors stock, admins run it.",
+    problem: "A marketplace has three very different users. Each needs its own tools, but they all share one catalogue and one order flow.",
+    build: "One Express + MongoDB API behind three role-based panels: customer storefront, vendor inventory, admin oversight — with Razorpay checkout.",
+    role: "Solo · Design → API → Deploy",
     features: [
       "Separate customer, vendor and admin panels on one API",
       "Cart, Razorpay checkout and order tracking",
@@ -61,3 +70,17 @@ export const stackGroups = [
 ];
 
 export const ticker = ["React", "Next.js", "Node.js", "Express", "MongoDB", "TypeScript", "MySQL", "Tailwind", "Three.js", "Framer Motion"];
+
+export const principles = [
+  { k: "01", title: "Model the data first", body: "Most bugs are schema bugs in disguise. I design the collections and relations before the first screen." },
+  { k: "02", title: "Ship in thin slices", body: "Small, working increments in production beat a perfect branch nobody can use." },
+  { k: "03", title: "Performance is a feature", body: "Fast first paint, lean bundles, images that don't block. Users feel speed before they see design." },
+  { k: "04", title: "Motion with intent", body: "Animation should explain what changed. If it doesn't help, it doesn't ship." },
+];
+
+export const capabilities = [
+  { title: "Product engineering", body: "Taking an idea from schema to deployed product — auth, payments, roles, dashboards.", tags: ["Next.js", "Node.js", "MongoDB", "MySQL"] },
+  { title: "Frontend architecture", body: "Typed, component-driven UIs with predictable state and responsive layouts.", tags: ["React", "TypeScript", "Redux Toolkit", "Tailwind"] },
+  { title: "APIs & integrations", body: "REST APIs, JWT and OAuth, Razorpay, ORMs and clean error handling.", tags: ["Express", "JWT · OAuth", "Razorpay", "Sequelize"] },
+  { title: "Interaction & 3D", body: "Motion systems and WebGL moments that make an interface feel crafted.", tags: ["Framer Motion", "Three.js", "GLSL", "Figma"] },
+];
