@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
-import { JetBrains_Mono } from "next/font/google";
+import { JetBrains_Mono, Anton, Inter_Tight } from "next/font/google";
 import "./globals.css";
 import ReduxProvider from "@/store/Provider";
 import ThemeProvider from "@/store/ThemeProvider";
@@ -15,6 +15,17 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains",
   subsets: ["latin"],
   weight: ["400", "500", "700"],
+});
+
+const anton = Anton({
+  variable: "--font-anton",
+  subsets: ["latin"],
+  weight: "400",
+});
+
+const interTight = Inter_Tight({
+  variable: "--font-inter-tight",
+  subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
@@ -41,7 +52,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geist.variable} ${jetbrainsMono.variable} antialiased`}
+      className={`${geist.variable} ${jetbrainsMono.variable} ${anton.variable} ${interTight.variable} dark antialiased`}
     >
       <body className="min-h-screen flex flex-col overflow-x-hidden">
         <ReduxProvider>

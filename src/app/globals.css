@@ -136,3 +136,26 @@ h6 {
 .floating-bottom-ring {
   animation: bottom-ring 8s ease-in-out infinite;
 }
+/* ---------- Redesign ---------- */
+@theme inline {
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+.rd {
+  --accent: #ff4a1c;
+  background: #0b0b0b;
+  color: #f2efea;
+  font-family: var(--font-inter-tight), "Helvetica Neue", Arial, sans-serif;
+}
+
+.rd .font-display,
+.font-display {
+  font-family: var(--font-anton), Impact, "Arial Narrow", sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
+
+.rd ::selection {
+  background: #ff4a1c;
+  color: #0b0705;
+}
