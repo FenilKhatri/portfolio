@@ -37,9 +37,9 @@ const vertexShader = /* glsl */ `
     // cursor repulsion
     vec2 d = p.xy - uMouse;
     float dist = length(d);
-    float force = smoothstep(0.32, 0.0, dist) * 0.16 * t;
+    float force = smoothstep(0.2, 0.0, dist) * 0.09 * t;
     p.xy += normalize(d + 0.0001) * force;
-    p.z += force * 1.4;
+    p.z += force * 2.0;
 
     // scroll-out scatter
     vec3 dir = normalize(aStart - position + vec3(0.0001));
@@ -53,7 +53,7 @@ const vertexShader = /* glsl */ `
     // soft vignette so the photo melts into the page
     vec2 c = aUv - 0.5;
     float edge = 1.0 - smoothstep(0.32, 0.5, max(abs(c.x), abs(c.y)));
-    vAlpha = edge * (0.35 + 0.65 * t) * (1.0 - uScatter * 0.85);
+    vAlpha = edge * (0.25 + 0.75 * t) * (1.0 - uScatter * 0.85);
   }
 `;
 
@@ -64,8 +64,8 @@ const fragmentShader = /* glsl */ `
     vec2 c = gl_PointCoord - 0.5;
     float r = length(c);
     if (r > 0.5) discard;
-    float a = smoothstep(0.5, 0.15, r) * vAlpha;
-    gl_FragColor = vec4(vColor, a);
+    float a = smoothstep(0.5, 0.38, r) * vAlpha;
+    gl_FragColor = vec4(pow(vColor, vec3(0.85)) * 1.12, a);
   }
 `;
 
@@ -101,7 +101,7 @@ export default function ParticlePortrait({ src }: { src: string }) {
     const fitSize = () => {
       const halfH = Math.tan((camera.fov * Math.PI) / 360) * camera.position.z;
       const spacing = mount.clientHeight / (GRID * halfH);
-      uniforms.uSize.value = spacing * 0.92 * camera.position.z;
+      uniforms.uSize.value = spacing * 1.05 * camera.position.z;
     };
 
     const group = new THREE.Group();
@@ -246,7 +246,7 @@ export default function ParticlePortrait({ src }: { src: string }) {
   return (
     <div ref={mountRef} className="relative h-full w-full touch-pan-y" aria-label="Photo of Fenil Khatri" role="img">
       {fallback && (
-        <Image src={src} alt="Fenil Khatri" fill priority className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" />
+        <Image src={src} alt="Fenil Khatri" fill priority className="object-cover [mask-image:radial-gradient(ellipse_at_center,black_55%,transparent_80%)]" sizes="(max-width: 768px) 100vw, 50vw" />
       )}
     </div>
   );

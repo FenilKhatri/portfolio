@@ -42,7 +42,7 @@ export default function Hero() {
         <motion.h1
           style={{ y: reduce ? 0 : nameY }}
           aria-label={profile.name}
-          className="font-display pointer-events-none relative z-10 mt-6 text-[25vw] leading-[0.82] uppercase text-[#f2efea] sm:text-[20vw] lg:mt-10 lg:text-[min(15vw,250px)]"
+          className="font-display pointer-events-none relative z-10 mt-6 text-[25vw] leading-[0.88] uppercase text-[#f2efea] sm:text-[20vw] lg:mt-10 lg:text-[min(15vw,250px)]"
         >
           <span className="block overflow-hidden"><motion.span className="block" {...rise(0)}>Fenil</motion.span></span>
           <span className="block overflow-hidden"><motion.span className="block text-transparent [-webkit-text-stroke:1.5px_#f2efea] lg:[-webkit-text-stroke:2px_#f2efea]" {...rise(0.1)}>Khatri</motion.span></span>

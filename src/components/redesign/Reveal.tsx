@@ -33,20 +33,24 @@ export function Reveal({
 export function MaskLines({ lines, className }: { lines: ReactNode[]; className?: string }) {
   const reduce = useReducedMotion();
   return (
-    <span className={className}>
+    <motion.span
+      className={`block ${className ?? ""}`}
+      initial={reduce ? false : "hidden"}
+      whileInView="show"
+      viewport={{ once: false, amount: 0.4 }}
+      transition={{ staggerChildren: 0.08 }}
+    >
       {lines.map((line, i) => (
         <span key={i} className="block overflow-hidden pb-[0.04em]">
           <motion.span
             className="block"
-            initial={reduce ? false : { y: "105%" }}
-            whileInView={{ y: "0%" }}
-            viewport={{ once: false, amount: 0.6 }}
-            transition={{ duration: 1, delay: i * 0.08, ease: [0.16, 1, 0.3, 1] }}
+            variants={{ hidden: { y: "105%" }, show: { y: "0%" } }}
+            transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
           >
             {line}
           </motion.span>
         </span>
       ))}
-    </span>
+    </motion.span>
   );
 }
