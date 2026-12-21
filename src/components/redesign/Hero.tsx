@@ -32,10 +32,10 @@ export default function Hero() {
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-size-[calc(100%/6)_100%]" />
       <div aria-hidden="true" className="pointer-events-none absolute top-1/2 right-[-10%] h-[70vh] w-[70vh] -translate-y-1/2 rounded-full bg-accent/10 blur-[120px]" />
 
-      <div className="relative mx-auto flex min-h-svh max-w-350 flex-col px-5 pt-24 pb-8 sm:px-10 lg:pt-28">
+      <div className="relative mx-auto flex min-h-svh max-w-350 flex-col px-5 pt-20 pb-8 sm:px-10 sm:pt-24 lg:pt-28">
         <motion.div
           style={{ opacity: reduce ? 1 : fade }}
-          className="relative mx-auto aspect-square w-full max-w-130 lg:absolute lg:top-0 lg:right-0 lg:bottom-0 lg:mx-0 lg:aspect-auto lg:w-[56%] lg:max-w-none"
+          className="relative mx-auto aspect-square w-full max-w-[min(520px,52svh)] lg:absolute lg:top-0 lg:right-0 lg:bottom-0 lg:mx-0 lg:aspect-auto lg:w-[56%] lg:max-w-none"
           data-cursor="Hover"
         >
           <ParticlePortrait src="/images/profile/image.png" />
@@ -53,10 +53,10 @@ export default function Hero() {
             <span className="block overflow-hidden pb-[0.06em]"><motion.span className="block" {...rise(0.08)}>web products</motion.span></span>
             <span className="block overflow-hidden pb-[0.1em]"><motion.span className="font-serif-i block text-accent" {...rise(0.16)}>that feel effortless.</motion.span></span>
           </h1>
-          <motion.p {...fadeIn(0.35)} className="mt-8 max-w-md text-lg leading-relaxed text-[#bfbab2]">
+          <motion.p {...fadeIn(0.35)} className="mt-6 max-w-md text-[17px] leading-relaxed text-[#bfbab2] sm:mt-8 sm:text-lg">
             I&rsquo;m <span className="text-[#f2efea]">Fenil Khatri</span> — I build production MERN and Next.js products end to end, from the data model to the last frame of motion.
           </motion.p>
-          <motion.div {...fadeIn(0.5)} className="mt-9 flex flex-wrap items-center gap-3">
+          <motion.div {...fadeIn(0.5)} className="mt-8 flex flex-wrap items-center gap-3 sm:mt-9">
             <a href="#work" className="group inline-flex min-h-13 items-center gap-3 rounded-full bg-[#f2efea] px-7 text-[15px] font-medium text-[#0b0b0b] transition hover:bg-accent">
               View case studies <span className="transition group-hover:translate-x-1">→</span>
             </a>
@@ -66,9 +66,9 @@ export default function Hero() {
           </motion.div>
         </motion.div>
 
-        <motion.dl {...fadeIn(0.65)} className="relative z-10 mt-14 grid grid-cols-1 gap-5 border-t border-white/10 pt-6 sm:grid-cols-3 lg:mt-auto lg:max-w-[52%]">
+        <motion.dl {...fadeIn(0.65)} className="relative z-10 mt-12 grid grid-cols-2 gap-5 sm:mt-14 border-t border-white/10 pt-6 sm:grid-cols-3 lg:mt-auto lg:max-w-[52%]">
           {meta.map((m) => (
-            <div key={m.k} className="flex flex-col gap-1.5">
+            <div key={m.k} className={`flex flex-col gap-1.5 ${m.live ? "col-span-2 sm:col-span-1" : ""}`}>
               <dt className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#7e7b76]">{m.k}</dt>
               <dd className="flex items-center gap-2 text-sm text-[#e7e3dc]">
                 {m.live && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />}{m.v}

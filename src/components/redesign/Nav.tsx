@@ -47,7 +47,7 @@ export default function Nav() {
       initial={reduce ? false : { y: -60, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.9, delay: 1.6, ease: [0.16, 1, 0.3, 1] }}
-      className="fixed inset-x-0 top-0 z-50 flex justify-center px-3 pt-3 sm:pt-4"
+      className="fixed inset-x-0 top-0 z-50 flex justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:pt-4"
     >
       <motion.div
         onPointerMove={move}
@@ -81,8 +81,9 @@ export default function Nav() {
             className="glass-chip flex min-h-10 items-center gap-2 rounded-full px-4 font-mono text-[11px] uppercase tracking-widest text-white transition hover:bg-white/15"
             aria-label="Open command menu"
           >
-            <span className="hidden sm:inline">Menu</span>
-            <kbd className="rounded border border-white/25 px-1.5 py-0.5 text-[10px]">⌘K</kbd>
+            <span>Menu</span>
+            {/* the shortcut only means something with a keyboard */}
+            <kbd className="hidden rounded border border-white/25 px-1.5 py-0.5 text-[10px] [@media(pointer:fine)]:inline">⌘K</kbd>
           </button>
         </div>
       </motion.div>

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { contact } from "@/data/contact";
 import { profile } from "@/data/profile";
+import { useFinePointer } from "./useMedia";
 
 /* ---------- Smooth scroll ---------- */
 export function SmoothScroll() {
@@ -92,6 +93,7 @@ export function CommandMenu() {
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const fine = useFinePointer();
 
   const go = useCallback((id: string) => {
     setOpen(false);
@@ -140,15 +142,15 @@ export function CommandMenu() {
 
   useEffect(() => {
     if (!open) return;
-    const t = setTimeout(() => { setQ(""); setActive(0); inputRef.current?.focus(); }, 0);
+    const t = setTimeout(() => { setQ(""); setActive(0); if (fine) inputRef.current?.focus(); }, 0);
     return () => clearTimeout(t);
-  }, [open]);
+  }, [open, fine]);
 
   return (
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-95 flex items-start justify-center bg-black/60 px-4 pt-[18vh] backdrop-blur-sm"
+          className="fixed inset-0 z-95 flex items-start justify-center bg-black/60 px-3 pt-[max(5rem,12vh)] backdrop-blur-sm sm:px-4 sm:pt-[18vh]"
           initial={reduce ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -176,10 +178,10 @@ export function CommandMenu() {
                 if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
                 if (e.key === "Enter") list[active]?.run();
               }}
-              placeholder="Type a command or search…"
+              placeholder={fine ? "Type a command or search…" : "Search…"}
               className="w-full border-b border-white/10 bg-transparent px-5 py-4 text-[15px] text-[#f2efea] outline-none placeholder:text-[#7e7b76]"
             />
-            <ul className="max-h-80 overflow-y-auto p-2" role="listbox" aria-label="Commands">
+            <ul className="max-h-[60svh] overflow-y-auto overscroll-contain p-2 sm:max-h-80" role="listbox" aria-label="Commands">
               {list.map((c, i) => (
                 <li key={c.label} role="option" aria-selected={i === active}>
                   {(i === 0 || list[i - 1].group !== c.group) && (
@@ -188,7 +190,7 @@ export function CommandMenu() {
                   <button
                     onMouseEnter={() => setActive(i)}
                     onClick={c.run}
-                    className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm ${i === active ? "bg-white/8 text-white" : "text-[#c9c5be]"}`}
+                    className={`flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-[15px] sm:min-h-0 sm:text-sm ${i === active ? "bg-white/8 text-white" : "text-[#c9c5be]"}`}
                   >
                     {c.label}
                     <kbd className="font-mono text-[11px] text-[#7e7b76]">{c.hint}</kbd>
@@ -197,7 +199,7 @@ export function CommandMenu() {
               ))}
               {list.length === 0 && <li className="px-3 py-6 text-center text-sm text-[#7e7b76]">No results</li>}
             </ul>
-            <div className="flex justify-between border-t border-white/10 px-4 py-2.5 font-mono text-[10px] uppercase tracking-widest text-[#7e7b76]">
+            <div className="hidden justify-between border-t border-white/10 px-4 py-2.5 [@media(pointer:fine)]:flex font-mono text-[10px] uppercase tracking-widest text-[#7e7b76]">
               <span>↑↓ navigate · ↵ select</span><span>esc close</span>
             </div>
           </motion.div>

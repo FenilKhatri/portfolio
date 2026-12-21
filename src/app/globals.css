@@ -145,6 +145,8 @@ h6 {
   --accent: #ff4a1c;
   background: #0b0b0b;
   color: #f2efea;
+  /* Nothing may widen the page on phones (fly-in animations, glows). `clip`, unlike `hidden`, keeps sticky sections working. */
+  overflow-x: clip;
   font-family: var(--font-inter-tight), "Helvetica Neue", Arial, sans-serif;
 }
 
