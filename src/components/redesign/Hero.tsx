@@ -1,8 +1,9 @@
 "use client";
 
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import ParticlePortrait from "./ParticlePortrait";
+import { useFinePointer } from "./useMedia";
 import { profile } from "@/data/profile";
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -10,6 +11,9 @@ const INTRO = 1.5; // waits for the opening curtain
 
 export default function Hero() {
   const reduce = useReducedMotion();
+  const fine = useFinePointer();
+  const [resolved, setResolved] = useState(false);
+  const [tried, setTried] = useState(false);
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
   const textY = useTransform(scrollYProgress, [0, 1], ["0%", "-25%"]);
@@ -38,10 +42,28 @@ export default function Hero() {
           className="relative mx-auto aspect-square w-full max-w-[min(520px,52svh)] lg:absolute lg:top-0 lg:right-0 lg:bottom-0 lg:mx-0 lg:aspect-auto lg:w-[56%] lg:max-w-none"
           data-cursor="Hover"
         >
-          <ParticlePortrait src="/images/profile/image.png" />
-          <span className="pointer-events-none absolute right-6 bottom-28 z-20 hidden font-mono text-[11px] tracking-widest text-[#a9a6a0] lg:block">
-            ( hover to resolve )
-          </span>
+          <ParticlePortrait
+            src="/images/profile/image.png"
+            onResolve={(on) => {
+              setResolved(on);
+              setTried(true);
+            }}
+          />
+          {/* shows once the particles have assembled; touch screens get a tap prompt */}
+          <motion.span
+            initial={reduce ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.8, delay: reduce ? 0 : INTRO + 1.4 }}
+            className="pointer-events-none absolute bottom-[2%] left-1/2 z-20 flex -translate-x-1/2 items-center gap-2.5 whitespace-nowrap font-mono text-[11px] tracking-widest text-[#a9a6a0] lg:right-6 lg:bottom-28 lg:left-auto lg:translate-x-0"
+          >
+            {!fine && (
+              <span aria-hidden="true" className="relative flex h-2 w-2">
+                {!tried && <span className="absolute inset-0 animate-ping rounded-full bg-accent/70" />}
+                <span className="relative h-2 w-2 rounded-full bg-accent" />
+              </span>
+            )}
+            {fine ? "( hover to resolve )" : resolved ? "( tap to scatter )" : "( tap to resolve )"}
+          </motion.span>
         </motion.div>
 
         <motion.div style={{ y: reduce ? 0 : textY }} className="relative z-10 mt-8 lg:mt-6 lg:max-w-[52%]">

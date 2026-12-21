@@ -5,7 +5,8 @@ import { motion, MotionValue, useReducedMotion, useScroll, useTransform } from "
 import { useRef } from "react";
 import { showcase } from "@/data/redesign";
 import { MaskLines, Reveal } from "./Reveal";
-import { useIsDesktop } from "./useMedia";
+import { useIsDesktop, useMedia } from "./useMedia";
+import WorkDeck from "./WorkDeck";
 
 export function SectionHead({ index, label, title, accent, aside }: { index: string; label: string; title: string; accent: string; aside?: string }) {
   return (
@@ -90,6 +91,11 @@ function StackCard({ p, i, total, progress }: { p: Project; i: number; total: nu
 
 export default function Work() {
   const ref = useRef<HTMLDivElement>(null);
+  // Phones and tablets get the card deck. With reduced motion, or a screen too short to pin a
+  // card (a phone held sideways), everyone gets the plain list instead.
+  const reduce = useReducedMotion();
+  const short = useMedia("(max-height: 500px)", false);
+  const deck = !reduce && !short;
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
   const counter = useTransform(scrollYProgress, (v) => `0${Math.min(showcase.length, Math.floor(v * showcase.length) + 1)}`);
 
@@ -97,7 +103,13 @@ export default function Work() {
     <section id="work" className="mx-auto max-w-350 px-5 pt-24 sm:px-10 sm:pt-32 lg:pt-44">
       <SectionHead index="01" label="Case studies" title="Selected" accent="work." aside="Three production products. Each one designed, engineered and deployed by me — schema, API, interface and motion." />
 
-      <div ref={ref} className="relative mt-10">
+      {deck && (
+        <div className="mt-8 lg:hidden">
+          <WorkDeck />
+        </div>
+      )}
+
+      <div ref={ref} className={`relative mt-10 ${deck ? "hidden lg:block" : ""}`}>
         {/* live counter that changes as the cards stack */}
         <div className="pointer-events-none sticky top-[5vh] z-20 hidden justify-end lg:flex">
           <span className="font-mono text-xs tracking-[0.2em] text-[#7e7b76]">

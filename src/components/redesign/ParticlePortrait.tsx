@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { AnimatePresence, motion } from "framer-motion";
 import * as THREE from "three";
 
 /**
  * Hero signature: the profile photo (background kept) rebuilt from
  * thousands of 3D particles. They fly in and assemble on load, lean
  * toward the cursor, push away from it, and scatter as the hero
- * scrolls out of view.
+ * scrolls out of view. With a mouse, hovering resolves the photo; on a
+ * touch screen, a tap does (and a second tap scatters it again).
  */
 
 const vertexShader = /* glsl */ `
@@ -67,10 +69,15 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-export default function ParticlePortrait({ src }: { src: string }) {
+export default function ParticlePortrait({ src, onResolve }: { src: string; onResolve?: (resolved: boolean) => void }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const photoRef = useRef<HTMLDivElement>(null);
   const [fallback, setFallback] = useState(false);
+  const [ripple, setRipple] = useState<{ x: number; y: number; id: number } | null>(null);
+  const onResolveRef = useRef(onResolve);
+  useEffect(() => {
+    onResolveRef.current = onResolve;
+  });
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -184,27 +191,60 @@ export default function ParticlePortrait({ src }: { src: string }) {
     // pointer -> world coords on the image plane
     const target = new THREE.Vector2(10, 10);
     const tilt = new THREE.Vector2(0, 0);
-    const onMove = (e: PointerEvent) => {
+    const pointAt = (clientX: number, clientY: number, lean = 1) => {
       const rect = mount.getBoundingClientRect();
-      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+      const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = -(((clientY - rect.top) / rect.height) * 2 - 1);
       const halfH = Math.tan((camera.fov * Math.PI) / 360) * camera.position.z;
       target.set(nx * halfH * camera.aspect, ny * halfH);
-      tilt.set(nx, ny);
+      tilt.set(nx * lean, ny * lean);
     };
     let hoverTarget = 0;
-    const onEnter = () => { hoverTarget = 1; };
-    const onLeave = () => { target.set(10, 10); tilt.set(0, 0); hoverTarget = 0; };
+    let tapped = false; // resolved by a tap on a touch screen
+    const release = () => { target.set(10, 10); tilt.set(0, 0); hoverTarget = 0; };
+
+    // mouse and pen: hover resolves the photo
+    const onMove = (e: PointerEvent) => { if (e.pointerType !== "touch") pointAt(e.clientX, e.clientY); };
+    const onEnter = (e: PointerEvent) => { if (e.pointerType !== "touch") hoverTarget = 1; };
+    const onLeave = (e: PointerEvent) => { if (e.pointerType !== "touch") release(); };
+
+    // touch: a tap (not a scroll) toggles it, with a ripple where the finger landed
+    let down: { x: number; y: number; t: number } | null = null;
+    const onDown = (e: PointerEvent) => { if (e.pointerType === "touch") down = { x: e.clientX, y: e.clientY, t: performance.now() }; };
+    const onCancel = () => { down = null; };
+    const onUp = (e: PointerEvent) => {
+      if (e.pointerType !== "touch" || !down) return;
+      const isTap = Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12 && performance.now() - down.t < 600;
+      down = null;
+      if (!isTap) return;
+      tapped = !tapped;
+      if (tapped) {
+        pointAt(e.clientX, e.clientY, 0.6);
+        hoverTarget = 1;
+      } else release();
+      onResolveRef.current?.(tapped);
+      const rect = mount.getBoundingClientRect();
+      setRipple({ x: e.clientX - rect.left, y: e.clientY - rect.top, id: performance.now() });
+    };
     if (!reduce) {
       mount.addEventListener("pointermove", onMove);
       mount.addEventListener("pointerleave", onLeave);
       mount.addEventListener("pointerenter", onEnter);
+      mount.addEventListener("pointerdown", onDown);
+      mount.addEventListener("pointerup", onUp);
+      mount.addEventListener("pointercancel", onCancel);
     }
 
     const onScroll = () => {
       const rect = mount.getBoundingClientRect();
       const out = Math.min(Math.max(-rect.top / (rect.height * 0.9), 0), 1);
       uniforms.uScatter.value = reduce ? 0 : out;
+      // scrolling away lets a tapped photo fall back into particles
+      if (tapped && out > 0.3) {
+        tapped = false;
+        release();
+        onResolveRef.current?.(false);
+      }
       if (reduce) renderer.render(scene, camera);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -219,8 +259,17 @@ export default function ParticlePortrait({ src }: { src: string }) {
     };
     window.addEventListener("resize", onResize);
 
+    // stop drawing while the hero is off-screen, so the rest of the page scrolls smoothly
+    let visible = true;
+    const io = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible && !raf && !reduce) loop();
+    }, { rootMargin: "120px" });
+    io.observe(mount);
+
     let startTime = performance.now();
     const loop = () => {
+      if (!visible) { raf = 0; return; }
       raf = requestAnimationFrame(loop);
       const t = (performance.now() - startTime) / 1000;
       uniforms.uTime.value = t;
@@ -239,11 +288,15 @@ export default function ParticlePortrait({ src }: { src: string }) {
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
+      io.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       mount.removeEventListener("pointermove", onMove);
       mount.removeEventListener("pointerleave", onLeave);
       mount.removeEventListener("pointerenter", onEnter);
+      mount.removeEventListener("pointerdown", onDown);
+      mount.removeEventListener("pointerup", onUp);
+      mount.removeEventListener("pointercancel", onCancel);
       geometry.dispose();
       material.dispose();
       renderer.dispose();
@@ -260,6 +313,20 @@ export default function ParticlePortrait({ src }: { src: string }) {
           </div>
         </div>
       )}
+      <AnimatePresence>
+        {ripple && (
+          <motion.span
+            key={ripple.id}
+            aria-hidden="true"
+            initial={{ scale: 0.15, opacity: 0.95 }}
+            animate={{ scale: 1.2, opacity: 0 }}
+            transition={{ scale: { duration: 1.1, ease: [0.22, 1, 0.36, 1] }, opacity: { duration: 1, ease: "linear" } }}
+            onAnimationComplete={() => setRipple(null)}
+            className="pointer-events-none absolute z-20 -mt-24 -ml-24 h-48 w-48 rounded-full border-[1.5px] border-white/80 shadow-[0_0_24px_rgba(255,255,255,0.25)]"
+            style={{ left: ripple.x, top: ripple.y }}
+          />
+        )}
+      </AnimatePresence>
       {fallback && (
         <Image src={src} alt="Fenil Khatri" fill priority className="object-cover [mask-image:radial-gradient(ellipse_at_center,black_55%,transparent_80%)]" sizes="(max-width: 768px) 100vw, 50vw" />
       )}
