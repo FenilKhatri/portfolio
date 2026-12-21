@@ -2,6 +2,13 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Hero side-by-side layout: wide enough AND landscape. Must match WIDE_QUERY in Hero.tsx. */
+@custom-variant hero-wide {
+  @media (min-width: 64rem) and (min-aspect-ratio: 11/10) {
+    @slot;
+  }
+}
+
 :root {
   --background: #fafaf8;
   --foreground: #111111;

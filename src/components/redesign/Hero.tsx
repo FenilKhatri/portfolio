@@ -1,104 +1,164 @@
 "use client";
 
-import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
-import { useRef, useState } from "react";
-import ParticlePortrait from "./ParticlePortrait";
-import { useFinePointer } from "./useMedia";
-import { profile } from "@/data/profile";
+import dynamic from "next/dynamic";
+import { getImageProps } from "next/image";
+import { motion, MotionConfig, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { hero } from "@/data/hero";
+import { detectQuality } from "./hero-scene/quality";
+import type { Quality } from "./hero-scene/quality";
+import { useMedia } from "./useMedia";
+
+/** The 3D scene loads in its own chunk, after the page is interactive. */
+const HeroCanvas = dynamic(() => import("./hero-scene/HeroCanvas"), { ssr: false });
 
 const ease = [0.16, 1, 0.3, 1] as const;
-const INTRO = 1.5; // waits for the opening curtain
+const INTRO = 1.5; // the opening curtain lifts after this many seconds
+/** Side-by-side layout. Must match the `hero-wide` variant in globals.css. */
+const WIDE_QUERY = "(min-width: 1024px) and (min-aspect-ratio: 11/10)";
+
+let quality: Quality | null = null;
+const getQuality = () => (quality ??= detectQuality());
+const noSubscribe = () => () => undefined;
+
+/** Pre-rendered stills of the scene: shown while it loads, and instead of it with reduced motion or no WebGL. */
+function Poster({ hidden }: { hidden: boolean }) {
+  const common = { alt: "", fill: true, sizes: "100vw" };
+  const { props: { srcSet: wideSet } } = getImageProps({ ...common, src: "/images/hero/poster-wide.webp" });
+  const { props: { srcSet: tallSet, ...img } } = getImageProps({ ...common, src: "/images/hero/poster-tall.webp" });
+  return (
+    <picture>
+      <source media={WIDE_QUERY} srcSet={wideSet} />
+      <source srcSet={tallSet} />
+      <img
+        {...img}
+        alt=""
+        fetchPriority="high"
+        className={`object-cover transition-opacity duration-700 ${hidden ? "opacity-0" : "opacity-100"}`}
+      />
+    </picture>
+  );
+}
 
 export default function Hero() {
   const reduce = useReducedMotion();
-  const fine = useFinePointer();
-  const [resolved, setResolved] = useState(false);
-  const [tried, setTried] = useState(false);
+  const wide = useMedia(WIDE_QUERY, true);
+  const tier = useSyncExternalStore(noSubscribe, getQuality, () => null);
+  const [ready, setReady] = useState(false);
+  const [active, setActive] = useState(true);
+  const [introAt] = useState(() => performance.now() + INTRO * 1000);
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const textY = useTransform(scrollYProgress, [0, 1], ["0%", "-25%"]);
-  const fade = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
+  // with reduced motion nothing drifts on scroll; both start from the same value, so server and client agree
+  const copyY = useTransform(scrollYProgress, [0, 1], ["0%", reduce ? "0%" : "-22%"]);
+  const fade = useTransform(scrollYProgress, [0, 0.8], [1, reduce ? 1 : 0]);
 
-  const rise = (d: number) =>
-    reduce ? {} : { initial: { y: "110%" }, animate: { y: "0%" }, transition: { duration: 1.1, delay: INTRO + d, ease } };
-  const fadeIn = (d: number) =>
-    reduce ? {} : { initial: { opacity: 0, y: 20 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.9, delay: INTRO + d, ease } };
+  // pause the 3D scene while the hero is off-screen
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([entry]) => setActive(entry.isIntersecting), { rootMargin: "80px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
-  const meta = [
-    { k: "Currently", v: "Upmetrics Solution" },
-    { k: "Focus", v: "Next.js · Node · TypeScript" },
-    { k: "Status", v: "Open to full-time roles", live: true },
-  ];
+  // The same initial state renders on the server and the client; MotionConfig below skips the movement
+  // for reduced-motion visitors (they get a short fade), and only the timing depends on the setting.
+  const delay = (d: number) => (reduce ? 0.1 : INTRO + d);
+  const rise = (d: number) => ({ initial: { y: "110%" }, animate: { y: "0%" }, transition: { duration: 1.1, delay: delay(d), ease } });
+  const fadeIn = (d: number) => ({ initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.9, delay: delay(d), ease } });
 
   return (
-    <section ref={ref} id="home" className="relative overflow-hidden">
-      {/* hairline grid */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-size-[calc(100%/6)_100%]" />
-      <div aria-hidden="true" className="pointer-events-none absolute top-1/2 right-[-10%] h-[70vh] w-[70vh] -translate-y-1/2 rounded-full bg-accent/10 blur-[7.5rem]" />
+    <section ref={ref} id="home" aria-label="Introduction" className="relative isolate overflow-hidden">
+      {/* the scene, full-bleed behind the copy */}
+      <motion.div aria-hidden="true" style={{ opacity: fade }} className="absolute inset-0 -z-10">
+        <Poster hidden={ready} />
+        {tier && tier !== "static" && (
+          <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
+            <HeroCanvas quality={tier} wide={wide} scroll={scrollYProgress} active={active} introAt={introAt} onReady={() => setReady(true)} />
+          </div>
+        )}
+        {/* keeps the copy readable over the scene */}
+        <div data-scrim className="absolute inset-x-0 bottom-0 h-[64%] bg-linear-to-t from-[#0b0b0b] via-[#0b0b0b]/85 to-transparent hero-wide:hidden" />
+        <div data-scrim className="absolute inset-y-0 left-0 hidden w-[58%] bg-linear-to-r from-[#0b0b0b]/80 via-[#0b0b0b]/35 to-transparent hero-wide:block" />
+        <div data-scrim className="absolute inset-x-0 bottom-0 h-40 bg-linear-to-t from-[#0b0b0b] to-transparent" />
+      </motion.div>
 
-      <div className="relative mx-auto flex min-h-svh max-w-page flex-col px-5 pt-20 pb-8 sm:px-10 sm:pt-24 lg:pt-28">
-        <motion.div
-          style={{ opacity: reduce ? 1 : fade }}
-          className="relative mx-auto aspect-square w-full max-w-[min(32.5rem,52svh)] lg:absolute lg:top-0 lg:right-0 lg:bottom-0 lg:mx-0 lg:aspect-auto lg:w-[56%] lg:max-w-none"
-          data-cursor="Hover"
-        >
-          <ParticlePortrait
-            src="/images/profile/image.png"
-            onResolve={(on) => {
-              setResolved(on);
-              setTried(true);
-            }}
-          />
-          {/* shows once the particles have assembled; touch screens get a tap prompt */}
-          <motion.span
-            initial={reduce ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.8, delay: reduce ? 0 : INTRO + 1.4 }}
-            className="pointer-events-none absolute bottom-[2%] left-1/2 z-20 flex -translate-x-1/2 items-center gap-2.5 whitespace-nowrap font-mono text-[0.6875rem] tracking-widest text-[#a9a6a0] lg:right-6 lg:bottom-28 lg:left-auto lg:translate-x-0"
-          >
-            {!fine && (
-              <span aria-hidden="true" className="relative flex h-2 w-2">
-                {!tried && <span className="absolute inset-0 animate-ping rounded-full bg-accent/70" />}
-                <span className="relative h-2 w-2 rounded-full bg-accent" />
+      <MotionConfig reducedMotion="user">
+      <motion.div
+        style={{ y: copyY }}
+        className="relative mx-auto flex min-h-svh max-w-page flex-col justify-end px-5 pt-24 pb-8 sm:px-10 sm:pb-10 hero-wide:justify-center hero-wide:pt-28"
+      >
+        <div className="flex max-w-xl flex-col hero-wide:max-w-[46%]">
+          <motion.div {...fadeIn(0)} className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 sm:mb-7">
+            <span className="glass-chip inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[0.75rem] text-[#e7e3dc]">
+              <span aria-hidden="true" className="relative flex h-1.5 w-1.5">
+                <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/70" />
+                <span className="relative h-1.5 w-1.5 rounded-full bg-emerald-400" />
               </span>
-            )}
-            {fine ? "( hover to resolve )" : resolved ? "( tap to scatter )" : "( tap to resolve )"}
-          </motion.span>
-        </motion.div>
+              {hero.status}
+            </span>
+            <span className="font-mono text-[0.6875rem] uppercase tracking-[0.2em] text-[#8e8b86]">{hero.title}</span>
+          </motion.div>
 
-        <motion.div style={{ y: reduce ? 0 : textY }} className="relative z-10 mt-8 lg:mt-6 lg:max-w-[52%]">
-          <motion.p {...fadeIn(0)} className="mb-6 flex items-center gap-3 font-mono text-xs uppercase tracking-[0.2em] text-[#a9a6a0]">
-            <span className="h-px w-10 bg-accent" /> Full-stack engineer
-          </motion.p>
-          <h1 aria-label={`${profile.name} — I engineer web products that feel effortless.`} className="font-display text-[15vw] leading-[0.9] text-[#f2efea] sm:text-[11vw] lg:text-[min(6.4vw,6.5rem)]">
-            <span className="block overflow-hidden pb-[0.06em]"><motion.span className="block" {...rise(0)}>I engineer</motion.span></span>
-            <span className="block overflow-hidden pb-[0.06em]"><motion.span className="block" {...rise(0.08)}>web products</motion.span></span>
-            <span className="block overflow-hidden pb-[0.1em]"><motion.span className="font-serif-i block text-accent" {...rise(0.16)}>that feel effortless.</motion.span></span>
+          <h1 className="font-display leading-[0.92]">
+            <span className="block overflow-hidden pb-[0.08em]">
+              <motion.span
+                {...rise(0)}
+                className="block bg-linear-to-b from-[#fbf8f3] via-[#e9e4dc] to-[#8f8a83] bg-clip-text text-[15.5vw] text-transparent sm:text-[11vw] hero-wide:text-[min(7.4vw,7.25rem)]"
+              >
+                {hero.name}
+              </motion.span>
+            </span>
+            <span className="block overflow-hidden pb-[0.1em]">
+              <motion.span {...rise(0.09)} className="block text-[7.6vw] sm:text-[5.4vw] hero-wide:text-[min(3.9vw,3.8rem)]">
+                <span className="text-accent">{hero.role[0]}</span>{" "}
+                <span className="bg-linear-to-b from-[#f2efea] to-[#9d9890] bg-clip-text text-transparent">{hero.role[1]}</span>
+              </motion.span>
+            </span>
           </h1>
-          <motion.p {...fadeIn(0.35)} className="mt-6 max-w-md text-[1.0625rem] leading-relaxed text-[#bfbab2] sm:mt-8 sm:text-lg">
-            I&rsquo;m <span className="text-[#f2efea]">Fenil Khatri</span> — I build production MERN and Next.js products end to end, from the data model to the last frame of motion.
+
+          <motion.p {...fadeIn(0.3)} className="font-serif-i mt-5 max-w-md text-[1.45rem] leading-[1.15] text-[#e7e3dc] sm:mt-7 sm:text-[1.75rem] hero-wide:text-[2rem]">
+            {hero.statement}
           </motion.p>
-          <motion.div {...fadeIn(0.5)} className="mt-8 flex flex-wrap items-center gap-3 sm:mt-9">
-            <a href="#work" className="group inline-flex min-h-13 items-center gap-3 rounded-full bg-[#f2efea] px-7 text-[0.9375rem] font-medium text-[#0b0b0b] transition hover:bg-accent">
-              View case studies <span className="transition group-hover:translate-x-1">→</span>
+          <motion.p {...fadeIn(0.4)} className="mt-3 max-w-md text-[0.9375rem] leading-relaxed text-[#a9a6a0] sm:mt-4 sm:text-base">
+            {hero.intro}
+          </motion.p>
+
+          <motion.div {...fadeIn(0.52)} className="mt-7 grid grid-cols-2 gap-2.5 sm:mt-9 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+            <a href="#work" className="group inline-flex min-h-12 items-center justify-center gap-3 rounded-full bg-[#f2efea] px-4 text-[0.9375rem] font-medium text-[#0b0b0b] transition hover:bg-accent sm:min-h-13 sm:px-7">
+              Explore my work <span aria-hidden="true" className="hidden transition group-hover:translate-x-1 sm:inline">→</span>
             </a>
-            <a href={profile.resumeURL} target="_blank" rel="noreferrer" className="inline-flex min-h-13 items-center rounded-full border border-white/20 px-7 text-[0.9375rem] text-[#f2efea] hover:border-white/60">
-              Résumé
+            <a href="#contact" className="group inline-flex min-h-12 items-center justify-center gap-3 rounded-full border border-white/20 bg-white/[0.03] px-4 text-[0.9375rem] text-[#f2efea] backdrop-blur-sm transition hover:border-white/60 sm:min-h-13 sm:px-7">
+              <span aria-hidden="true" className="hidden h-6 w-6 place-items-center rounded-full border border-white/25 text-[0.7rem] transition group-hover:border-accent group-hover:text-accent sm:grid">↓</span>
+              Let&rsquo;s connect
             </a>
           </motion.div>
-        </motion.div>
+        </div>
 
-        <motion.dl {...fadeIn(0.65)} className="relative z-10 mt-12 grid grid-cols-2 gap-5 sm:mt-14 border-t border-white/10 pt-6 sm:grid-cols-3 lg:mt-auto lg:max-w-[52%]">
-          {meta.map((m) => (
-            <div key={m.k} className={`flex flex-col gap-1.5 ${m.live ? "col-span-2 sm:col-span-1" : ""}`}>
+        <motion.dl {...fadeIn(0.66)} className="mt-10 hidden max-w-xl grid-cols-3 gap-5 border-t border-white/10 pt-5 sm:grid hero-wide:absolute hero-wide:right-auto hero-wide:bottom-10 hero-wide:left-10 hero-wide:mt-0 hero-wide:w-[min(46%,40rem)]">
+          {hero.meta.map((m) => (
+            <div key={m.k} className="flex flex-col gap-1.5">
               <dt className="font-mono text-[0.625rem] uppercase tracking-[0.2em] text-[#7e7b76]">{m.k}</dt>
-              <dd className="flex items-center gap-2 text-sm text-[#e7e3dc]">
-                {m.live && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />}{m.v}
-              </dd>
+              <dd className="text-sm text-[#e7e3dc]">{m.v}</dd>
             </div>
           ))}
         </motion.dl>
-      </div>
+
+        {/* scroll cue */}
+        <motion.a
+          href="#about"
+          {...fadeIn(0.8)}
+          aria-label="Scroll to About"
+          className="absolute right-6 bottom-10 hidden flex-col items-center gap-3 text-[#8e8b86] transition hover:text-white hero-wide:flex"
+        >
+          <span className="font-mono text-[0.625rem] uppercase tracking-[0.25em] [writing-mode:vertical-rl]">Scroll</span>
+          <span aria-hidden="true" className="flex h-8 w-5 justify-center rounded-full border border-current pt-1.5">
+            <span className="h-1.5 w-0.5 animate-bounce rounded-full bg-current" />
+          </span>
+        </motion.a>
+      </motion.div>
+      </MotionConfig>
     </section>
   );
 }
