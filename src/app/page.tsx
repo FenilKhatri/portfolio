@@ -2,7 +2,8 @@ import Intro from "@/components/redesign/Intro";
 import Nav from "@/components/redesign/Nav";
 import Hero from "@/components/redesign/Hero";
 import Work from "@/components/redesign/Work";
-import { Contact, Experience, Numbers, Principles, Skills } from "@/components/redesign/Sections";
+import { Contact, Experience, Numbers, Skills } from "@/components/redesign/Sections";
+import Approach from "@/components/redesign/approach/Approach";
 import { BackToTop, CommandMenu, Cursor, SmoothScroll } from "@/components/redesign/Chrome";
 import { Metadata } from "next";
 
@@ -56,7 +57,7 @@ export default function Home() {
         <Hero />
         <Numbers />
         <Work />
-        <Principles />
+        <Approach />
         <Skills />
         <Experience />
         <Contact />

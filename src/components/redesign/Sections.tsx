@@ -1,9 +1,9 @@
 "use client";
 
 import { motion, MotionValue, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { jobs, principles, skillAreas } from "@/data/redesign";
+import { jobs, skillAreas } from "@/data/redesign";
 import { contact } from "@/data/contact";
 import { skills } from "@/data/skills";
 import { MaskLines, Reveal } from "./Reveal";
@@ -48,59 +48,6 @@ export function Numbers() {
           </Reveal>
         ))}
       </dl>
-    </section>
-  );
-}
-
-/* ---------- Principles: vertical scroll drives a horizontal track ---------- */
-export function Principles() {
-  const reduce = useReducedMotion();
-  const ref = useRef<HTMLElement>(null);
-  const track = useRef<HTMLOListElement>(null);
-  const [dist, setDist] = useState(0);
-  useEffect(() => {
-    // Slide exactly far enough for the last card to land on screen, at any screen width.
-    const measure = () => {
-      const el = track.current;
-      if (el) setDist(Math.max(el.scrollWidth - window.innerWidth + (window.innerWidth < 640 ? 20 : 40), 0));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    if (track.current) ro.observe(track.current);
-    window.addEventListener("resize", measure);
-    return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
-  }, []);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  const x = useTransform(scrollYProgress, [0.04, 0.96], [0, -dist]);
-  const bar = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
-
-  return (
-    <section id="principles" ref={ref} className="relative mt-28 h-[320vh] sm:h-[380vh] lg:mt-48">
-      <div className="sticky top-0 flex h-svh flex-col justify-center gap-6 overflow-hidden sm:gap-10">
-        <div className="mx-auto w-full max-w-page px-5 sm:px-10">
-          <SectionHead index="02" label="Approach" title="How I" accent="build." aside="The habits behind the work — the same ones I bring to a team on day one. Keep scrolling →" />
-        </div>
-        <motion.ol ref={track} style={{ x: reduce ? 0 : x }} className="flex w-max gap-4 sm:gap-5 pl-5 sm:pl-10 lg:pl-[max(2.5rem,calc((100vw-var(--page-max))/2+2.5rem))]">
-          {principles.map((p, i) => (
-            <li key={p.k} className="flex min-h-[min(46svh,23.75rem)] w-[80vw] max-w-130 shrink-0 flex-col justify-between gap-6 rounded-3xl border border-white/10 bg-[#121212] p-6 sm:h-[52vh] sm:max-h-115 sm:w-[60vw] sm:p-8 lg:w-[38vw] lg:p-12" style={{ transform: `rotate(${i % 2 ? 1.2 : -1.2}deg)` }}>
-              <div className="flex items-start justify-between">
-                <span className="font-display text-[5.25rem] leading-[0.8] text-white/8 sm:text-[7.5rem] lg:text-[10rem]">{p.k}</span>
-                <span className="h-3 w-3 rounded-full bg-accent" />
-              </div>
-              <div className="flex flex-col gap-4">
-                <h3 className="font-display text-[2rem] leading-tight sm:text-4xl lg:text-5xl">{p.title}</h3>
-                <p className="max-w-md text-[0.9375rem] leading-relaxed text-[#a9a6a0] sm:text-base">{p.body}</p>
-              </div>
-            </li>
-          ))}
-          <li className="flex w-[64vw] max-w-105 shrink-0 items-end p-6 sm:h-[52vh] sm:max-h-115 sm:w-[50vw] sm:p-8 lg:w-[30vw]">
-            <p className="font-serif-i text-[2rem] leading-tight text-[#bfbab2] sm:text-4xl lg:text-5xl">Fewer moving parts. <span className="text-accent">Better products.</span></p>
-          </li>
-        </motion.ol>
-        <div className="mx-auto w-full max-w-page px-5 sm:px-10">
-          <div className="relative h-px bg-white/10"><motion.div style={{ width: bar }} className="absolute inset-y-0 left-0 bg-accent" /></div>
-        </div>
-      </div>
     </section>
   );
 }
