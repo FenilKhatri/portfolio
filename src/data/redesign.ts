@@ -57,7 +57,7 @@ export const showcase = [
 
 export const jobs = [
   { org: "Upmetrics Solution", what: "Junior full-stack developer.", when: "November — Present", current: true },
-  { org: "Prestious IT Solutions", what: "MERN developer on production apps — Next.js, TypeScript, Redux Toolkit, MySQL + Sequelize.", when: "May — October · Surat", current: false },
+  { org: "Prestious IT Solutions", what: "MERN developer on production apps — Next.js, TypeScript, Redux Toolkit, MySQL + Sequelize.", when: "May — November · Surat", current: false },
   { org: "Unified Mentor", what: "Built ElderNest and TravelBharat end to end, including Google OAuth.", when: "3 months · Remote", current: false },
   { org: "BrainyBeam Info-Tech", what: "Built the FreshMart marketplace — auth, products, cart and orders.", when: "3 months · Remote", current: false },
   { org: "InfoLabz IT Services", what: "Frontend internship — React fundamentals, hooks and API handling.", when: "15 days · Remote", current: false },
