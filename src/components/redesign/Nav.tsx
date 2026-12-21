@@ -6,6 +6,7 @@ import type { PointerEvent } from "react";
 import { Clock } from "./Chrome";
 
 const links = [
+  { id: "about", label: "About" },
   { id: "work", label: "Work" },
   { id: "principles", label: "Approach" },
   { id: "skills", label: "Skills" },
@@ -52,7 +53,7 @@ export default function Nav() {
     >
       <motion.div
         onPointerMove={move}
-        style={{ maxWidth: scrolled ? "51rem" : "var(--page-max)" }}
+        style={{ maxWidth: scrolled ? "55rem" : "var(--page-max)" }}
         className="glass relative flex w-full items-center justify-between gap-3 rounded-full py-2 pr-2 pl-2.5 transition-[max-width] duration-600 ease-[cubic-bezier(0.16,1,0.3,1)]"
       >
         {/* specular sheen that follows the cursor */}

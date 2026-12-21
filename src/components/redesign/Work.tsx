@@ -101,7 +101,7 @@ export default function Work() {
 
   return (
     <section id="work" className="mx-auto max-w-page px-5 pt-24 sm:px-10 sm:pt-32 lg:pt-44">
-      <SectionHead index="01" label="Case studies" title="Selected" accent="work." aside="Three production products. Each one designed, engineered and deployed by me — schema, API, interface and motion." />
+      <SectionHead index="02" label="Case studies" title="Selected" accent="work." aside="Three production products. Each one designed, engineered and deployed by me — schema, API, interface and motion." />
 
       {deck && (
         <div className="mt-8 lg:hidden">

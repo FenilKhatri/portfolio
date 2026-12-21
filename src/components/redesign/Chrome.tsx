@@ -153,6 +153,7 @@ export function CommandMenu() {
   const cmds: Cmd[] = useMemo(
     () => [
       { group: "Navigate", label: "Home", hint: "↵", run: () => go("home") },
+      { group: "Navigate", label: "About", hint: "↵", run: () => go("about") },
       { group: "Navigate", label: "Case studies", hint: "↵", run: () => go("work") },
       { group: "Navigate", label: "Principles", hint: "↵", run: () => go("principles") },
       { group: "Navigate", label: "Skills", hint: "↵", run: () => go("skills") },

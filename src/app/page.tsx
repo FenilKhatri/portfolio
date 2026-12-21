@@ -1,6 +1,7 @@
 import Intro from "@/components/redesign/Intro";
 import Nav from "@/components/redesign/Nav";
 import Hero from "@/components/redesign/Hero";
+import About from "@/components/redesign/about/About";
 import Work from "@/components/redesign/Work";
 import { Contact, Experience, Numbers, Skills } from "@/components/redesign/Sections";
 import Approach from "@/components/redesign/approach/Approach";
@@ -55,6 +56,7 @@ export default function Home() {
       <Nav />
       <main>
         <Hero />
+        <About />
         <Numbers />
         <Work />
         <Approach />

@@ -65,7 +65,7 @@ export function Skills() {
   const reduce = useReducedMotion();
   return (
     <section id="skills" className="mx-auto flex max-w-page flex-col gap-10 px-5 pt-28 sm:gap-14 sm:px-10 lg:pt-48">
-      <SectionHead index="03" label="Skills" title="What I" accent="do." />
+      <SectionHead index="04" label="Skills" title="What I" accent="do." />
       <div className="grid gap-5 md:grid-cols-2">
         {skillAreas.map((c, i) => (
           <motion.article
@@ -121,7 +121,7 @@ export function Experience() {
   const h = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
   return (
     <section id="experience" className="mx-auto flex max-w-page flex-col gap-10 px-5 pt-28 sm:gap-14 sm:px-10 lg:pt-48">
-      <SectionHead index="04" label="Experience" title="Where I've" accent="shipped." />
+      <SectionHead index="05" label="Experience" title="Where I've" accent="shipped." />
       <ol ref={ref} className="relative ml-2">
         <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-px bg-white/10" />
         <motion.span aria-hidden="true" style={{ height: h }} className="absolute top-0 left-0 w-px bg-accent" />
@@ -147,7 +147,7 @@ export function Contact() {
     <section ref={ref} id="contact" className="relative mx-auto flex max-w-page flex-col gap-10 overflow-hidden px-5 pt-32 pb-24 sm:gap-12 sm:px-10 sm:pt-44 lg:pt-56">
       <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-1/2 h-[60vh] w-[80vw] -translate-x-1/2 rounded-full bg-accent/10 blur-[8.75rem]" />
       <Reveal y={20} className="relative font-mono text-[0.6875rem] uppercase tracking-[0.2em] text-[#7e7b76]">
-        <span className="text-accent">05</span> / Contact
+        <span className="text-accent">06</span> / Contact
       </Reveal>
       <motion.h2 style={{ scale }} className="font-display relative origin-left text-[14vw] leading-[0.9] lg:text-[10.5rem]">
         <MaskLines lines={["Have a product", <span key="a">in mind? <span className="font-serif-i text-accent">Let&rsquo;s talk.</span></span>]} />
