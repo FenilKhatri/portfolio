@@ -72,6 +72,8 @@ export default function Approach() {
   const compact = !useMedia("(min-width: 640px)", true);
   const [position, setPosition] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
+  // a drag that starts on a side card shouldn't also count as a click on it
+  const dragged = useRef(false);
   const inView = useInView(stage, { amount: 0.4 });
   const active = wrap(position, N);
 
@@ -133,6 +135,8 @@ export default function Approach() {
             >
               <motion.div
                 ref={stage}
+                onPointerDown={() => (dragged.current = false)}
+                onPanStart={() => (dragged.current = true)}
                 onPanEnd={(_, info) => {
                   const step = swipe(info.offset.x, info.velocity.x);
                   if (step) go(step);
@@ -141,7 +145,7 @@ export default function Approach() {
                 style={{ perspective: 1400, touchAction: "pan-y" }}
               >
                 {slotsAround(position, N, 2).map((slot) => (
-                  <Card key={slot.key} p={principles[slot.item]} index={slot.item} offset={slot.offset} compact={compact} live={inView} onSelect={() => go(slot.offset)} />
+                  <Card key={slot.key} p={principles[slot.item]} index={slot.item} offset={slot.offset} compact={compact} live={inView} onSelect={() => !dragged.current && go(slot.offset)} />
                 ))}
               </motion.div>
 

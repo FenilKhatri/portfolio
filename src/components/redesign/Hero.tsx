@@ -21,9 +21,9 @@ let quality: Quality | null = null;
 const getQuality = () => (quality ??= detectQuality());
 const noSubscribe = () => () => undefined;
 
-/** Pre-rendered stills of the scene: shown while it loads, and instead of it with reduced motion or no WebGL. */
-function Poster({ hidden }: { hidden: boolean }) {
-  const common = { alt: "", fill: true, sizes: "100vw" };
+/** Pre-rendered stills of the scene: under it while it loads, and instead of it with reduced motion or no WebGL. */
+function Poster() {
+  const common = { alt: "", fill: true, sizes: "100vw", loading: "eager" as const };
   const { props: { srcSet: wideSet } } = getImageProps({ ...common, src: "/images/hero/poster-wide.webp" });
   const { props: { srcSet: tallSet, ...img } } = getImageProps({ ...common, src: "/images/hero/poster-tall.webp" });
   return (
@@ -34,7 +34,7 @@ function Poster({ hidden }: { hidden: boolean }) {
         {...img}
         alt=""
         fetchPriority="high"
-        className={`object-cover transition-opacity duration-700 ${hidden ? "opacity-0" : "opacity-100"}`}
+        className="object-cover"
       />
     </picture>
   );
@@ -72,10 +72,11 @@ export default function Hero() {
     <section ref={ref} id="home" aria-label="Introduction" className="relative isolate overflow-hidden">
       {/* the scene, full-bleed behind the copy */}
       <motion.div aria-hidden="true" style={{ opacity: fade }} className="absolute inset-0 -z-10">
-        <Poster hidden={ready} />
+        <Poster />
         {tier && tier !== "static" && (
+          // fades in over the still once it has drawn; fades out again if the browser drops the 3D context
           <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
-            <HeroCanvas quality={tier} wide={wide} scroll={scrollYProgress} active={active} introAt={introAt} onReady={() => setReady(true)} />
+            <HeroCanvas quality={tier} wide={wide} scroll={scrollYProgress} active={active} introAt={introAt} onReady={() => setReady(true)} onLost={() => setReady(false)} />
           </div>
         )}
         {/* keeps the copy readable over the scene */}
@@ -93,7 +94,7 @@ export default function Hero() {
           <motion.div {...fadeIn(0)} className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 sm:mb-7">
             <span className="glass-chip inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[0.75rem] text-[#e7e3dc]">
               <span aria-hidden="true" className="relative flex h-1.5 w-1.5">
-                <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/70" />
+                <span className="absolute inset-0 rounded-full bg-emerald-400/70 motion-safe:animate-ping" />
                 <span className="relative h-1.5 w-1.5 rounded-full bg-emerald-400" />
               </span>
               {hero.status}
@@ -154,7 +155,7 @@ export default function Hero() {
         >
           <span className="font-mono text-[0.625rem] uppercase tracking-[0.25em] [writing-mode:vertical-rl]">Scroll</span>
           <span aria-hidden="true" className="flex h-8 w-5 justify-center rounded-full border border-current pt-1.5">
-            <span className="h-1.5 w-0.5 animate-bounce rounded-full bg-current" />
+            <span className="h-1.5 w-0.5 rounded-full bg-current motion-safe:animate-bounce" />
           </span>
         </motion.a>
       </motion.div>

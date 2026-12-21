@@ -33,6 +33,8 @@ export type HeroCanvasProps = {
   introAt: number;
   /** called once the first frames are on screen */
   onReady: () => void;
+  /** called if the browser drops the WebGL context (GPU reset, too many contexts) */
+  onLost: () => void;
 };
 
 /** The laptop's own motion: rises in with the intro, floats, leans toward the pointer, turns away on scroll. */
@@ -65,7 +67,7 @@ function Ready({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-function Scene({ quality, wide, scroll, rigRef, onReady }: Omit<HeroCanvasProps, "active" | "introAt"> & { rigRef: RefObject<RigState> }) {
+function Scene({ quality, wide, scroll, rigRef, onReady }: Omit<HeroCanvasProps, "active" | "introAt" | "onLost"> & { rigRef: RefObject<RigState> }) {
   const lite = quality === "lite";
   const size = useThree((s) => s.size);
   const halfH = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * REST_Z;
@@ -115,7 +117,7 @@ function Scene({ quality, wide, scroll, rigRef, onReady }: Omit<HeroCanvasProps,
   );
 }
 
-export default function HeroCanvas({ quality, wide, scroll, active, introAt, onReady }: HeroCanvasProps) {
+export default function HeroCanvas({ quality, wide, scroll, active, introAt, onReady, onLost }: HeroCanvasProps) {
   const [dpr, setDpr] = useState(quality === "full" ? 1.75 : 1.5);
   // kept above the scene so a layout switch (resizing across the breakpoint) doesn't replay the intro
   const rigRef = useRef<RigState>(createRig(introAt));
@@ -126,6 +128,7 @@ export default function HeroCanvas({ quality, wide, scroll, active, introAt, onR
       camera={{ fov: FOV, position: [0, 0, 13.2], near: 0.1, far: 80 }}
       gl={{ antialias: true, alpha: false, powerPreference: "high-performance", stencil: false }}
       style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+      onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", onLost)}
     >
       {/* drop the resolution if the frame rate struggles */}
       <PerformanceMonitor onDecline={() => setDpr(1)} />
