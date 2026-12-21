@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { easeOutBack, easeOutCubic, phase } from "./ease";
+import { clamp01, easeInOutCubic, easeOutBack, easeOutCubic, phase } from "./ease";
 import { LAPTOP_ROWS, layoutKeys } from "./keyboard";
 import type { RigState } from "./Rig";
 import { caretAt, cycleLength } from "./typing";
@@ -17,7 +17,9 @@ export const LAPTOP = { W: 2.6, D: 1.78, BASE_H: 0.085, LID_H: 1.7, LID_T: 0.045
 const { W, D, BASE_H, LID_H, LID_T } = LAPTOP;
 
 const LID_OPEN = -0.26; // leaning back past vertical
-const LID_CLOSED = Math.PI / 2 - 0.015;
+const LID_CLOSED = Math.PI / 2 - 0.03; // a hair open, so the keys never show through the screen
+/** Share of the hero's scroll by which the lid is fully shut. */
+const SHUT_BY = 0.32;
 const TYPE_CPS = 46;
 const TYPE_PAUSE = 7; // characters' worth of time at each line end
 const TYPE_HOLD = 8; // seconds the finished file stays up before it types again
@@ -66,6 +68,7 @@ export function Laptop({ rigRef }: { rigRef: RefObject<RigState> }) {
   const lid = useRef<THREE.Group>(null);
   const keyMesh = useRef<THREE.InstancedMesh>(null);
   const glow = useRef<THREE.PointLight>(null);
+  const shut = useRef(0);
 
   useLayoutEffect(() => {
     const mesh = keyMesh.current;
@@ -88,12 +91,12 @@ export function Laptop({ rigRef }: { rigRef: RefObject<RigState> }) {
     [parts, screen]
   );
 
-  useFrame(() => {
-    const t = rigRef.current.t;
+  useFrame((_, delta) => {
+    const { t, scroll } = rigRef.current;
     const opened = easeOutBack(phase(t, 0.45, 1.55), 1.05);
-    // scrolling away folds the lid part of the way down again
-    const fold = 1 - rigRef.current.scroll * 0.55;
-    if (lid.current) lid.current.rotation.x = LID_CLOSED + (LID_OPEN - LID_CLOSED) * opened * fold;
+    // scrolling down shuts the lid; scrolling back up opens it again (damped, so it follows the scroll smoothly)
+    shut.current = THREE.MathUtils.damp(shut.current, easeInOutCubic(clamp01(scroll / SHUT_BY)), 7, Math.min(delta, 0.05));
+    if (lid.current) lid.current.rotation.x = LID_CLOSED + (LID_OPEN - LID_CLOSED) * opened * (1 - shut.current);
 
     const power = easeOutCubic(phase(t, 1.5, 0.6));
     const typed = t < TYPE_AT ? -1 : (t - TYPE_AT) % TYPE_CYCLE;
@@ -106,7 +109,7 @@ export function Laptop({ rigRef }: { rigRef: RefObject<RigState> }) {
     u.uCol.value = caret.col;
     u.uBlink.value = caret.done ? 1 : 0;
     u.uTime.value = t;
-    if (glow.current) glow.current.intensity = power * 2.6;
+    if (glow.current) glow.current.intensity = power * 2.6 * (1 - shut.current);
   });
 
   return (

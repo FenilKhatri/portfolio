@@ -20,11 +20,15 @@ import { Shapes } from "./Shapes";
 /** Camera field of view and resting distance; the layout below is worked out from these. */
 const FOV = 30;
 const REST_Z = 10;
+/** Height the laptop and its ring need at full size, in scene units (stacked layout). */
+const STACKED_H = 2.45;
 
 export type HeroCanvasProps = {
   quality: "full" | "lite";
   /** side-by-side layout (laptop on the right) rather than stacked (laptop above the text) */
   wide: boolean;
+  /** stacked layout: the free band above the copy, top and bottom as shares of the canvas height */
+  band: { top: number; bottom: number } | null;
   /** 0 → 1 as the hero scrolls out of view */
   scroll: MotionValue<number>;
   /** false while the hero is off-screen: rendering pauses */
@@ -67,14 +71,16 @@ function Ready({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-function Scene({ quality, wide, scroll, rigRef, onReady }: Omit<HeroCanvasProps, "active" | "introAt" | "onLost"> & { rigRef: RefObject<RigState> }) {
+function Scene({ quality, wide, band, scroll, rigRef, onReady }: Omit<HeroCanvasProps, "active" | "introAt" | "onLost"> & { rigRef: RefObject<RigState> }) {
   const lite = quality === "lite";
   const size = useThree((s) => s.size);
   const halfH = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * REST_Z;
   const halfW = halfH * (size.width / Math.max(size.height, 1));
-  // side by side: laptop in the right half; stacked: centred in the upper part of the screen
-  const anchor: [number, number, number] = wide ? [halfW * 0.4, 0.08, 0] : [0, halfH * 0.36, 0];
-  const scale = wide ? Math.min(0.92, halfW / 4.6) : Math.min(1, (halfW * 2 * 0.74) / LAPTOP.W);
+  // side by side: laptop in the right half. Stacked: centred in the band above the copy, sized to fit it.
+  const { top, bottom } = band ?? { top: 0.1, bottom: 0.5 };
+  const bandScale = Math.min(1, (halfW * 2 * 0.74) / LAPTOP.W, ((bottom - top) * 2 * halfH) / STACKED_H);
+  const scale = wide ? Math.min(0.92, halfW / 4.6) : Math.max(0.42, bandScale);
+  const anchor: [number, number, number] = wide ? [halfW * 0.4, 0.08, 0] : [0, halfH * (1 - (top + bottom)) - 0.12 * scale, 0];
 
   return (
     <>
@@ -117,7 +123,7 @@ function Scene({ quality, wide, scroll, rigRef, onReady }: Omit<HeroCanvasProps,
   );
 }
 
-export default function HeroCanvas({ quality, wide, scroll, active, introAt, onReady, onLost }: HeroCanvasProps) {
+export default function HeroCanvas({ quality, wide, band, scroll, active, introAt, onReady, onLost }: HeroCanvasProps) {
   const [dpr, setDpr] = useState(quality === "full" ? 1.75 : 1.5);
   // kept above the scene so a layout switch (resizing across the breakpoint) doesn't replay the intro
   const rigRef = useRef<RigState>(createRig(introAt));
@@ -132,7 +138,7 @@ export default function HeroCanvas({ quality, wide, scroll, active, introAt, onR
     >
       {/* drop the resolution if the frame rate struggles */}
       <PerformanceMonitor onDecline={() => setDpr(1)} />
-      <Scene key={`${quality}-${wide}`} quality={quality} wide={wide} scroll={scroll} rigRef={rigRef} onReady={onReady} />
+      <Scene key={`${quality}-${wide}`} quality={quality} wide={wide} band={band} scroll={scroll} rigRef={rigRef} onReady={onReady} />
     </Canvas>
   );
 }

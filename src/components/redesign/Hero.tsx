@@ -25,16 +25,19 @@ const noSubscribe = () => () => undefined;
 function Poster() {
   const common = { alt: "", fill: true, sizes: "100vw", loading: "eager" as const };
   const { props: { srcSet: wideSet } } = getImageProps({ ...common, src: "/images/hero/poster-wide.webp" });
+  const { props: { srcSet: tabletSet } } = getImageProps({ ...common, src: "/images/hero/poster-tablet.webp" });
   const { props: { srcSet: tallSet, ...img } } = getImageProps({ ...common, src: "/images/hero/poster-tall.webp" });
   return (
     <picture>
       <source media={WIDE_QUERY} srcSet={wideSet} />
+      <source media="(min-width: 640px)" srcSet={tabletSet} />
       <source srcSet={tallSet} />
       <img
         {...img}
         alt=""
         fetchPriority="high"
-        className="object-cover"
+        // stacked layouts pin the laptop to the top of the screen, so the still is pinned there too
+        className="object-cover object-top hero-wide:object-center"
       />
     </picture>
   );
@@ -48,10 +51,26 @@ export default function Hero() {
   const [active, setActive] = useState(true);
   const [introAt] = useState(() => performance.now() + INTRO * 1000);
   const ref = useRef<HTMLElement>(null);
+  const copy = useRef<HTMLDivElement>(null);
+  // stacked layout: the band between the menu bar and the copy, as shares of the hero's height
+  const [band, setBand] = useState<{ top: number; bottom: number } | null>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
   // with reduced motion nothing drifts on scroll; both start from the same value, so server and client agree
   const copyY = useTransform(scrollYProgress, [0, 1], ["0%", reduce ? "0%" : "-22%"]);
   const fade = useTransform(scrollYProgress, [0, 0.8], [1, reduce ? 1 : 0]);
+
+  useEffect(() => {
+    const section = ref.current;
+    const block = copy.current;
+    if (!section || !block) return;
+    const ro = new ResizeObserver(() => {
+      const h = section.offsetHeight || 1;
+      setBand({ top: 84 / h, bottom: Math.max(block.offsetTop - 12, 160) / h });
+    });
+    ro.observe(section);
+    ro.observe(block);
+    return () => ro.disconnect();
+  }, []);
 
   // pause the 3D scene while the hero is off-screen
   useEffect(() => {
@@ -76,7 +95,7 @@ export default function Hero() {
         {tier && tier !== "static" && (
           // fades in over the still once it has drawn; fades out again if the browser drops the 3D context
           <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
-            <HeroCanvas quality={tier} wide={wide} scroll={scrollYProgress} active={active} introAt={introAt} onReady={() => setReady(true)} onLost={() => setReady(false)} />
+            <HeroCanvas quality={tier} wide={wide} band={band} scroll={scrollYProgress} active={active} introAt={introAt} onReady={() => setReady(true)} onLost={() => setReady(false)} />
           </div>
         )}
         {/* keeps the copy readable over the scene */}
@@ -88,9 +107,9 @@ export default function Hero() {
       <MotionConfig reducedMotion="user">
       <motion.div
         style={{ y: copyY }}
-        className="relative mx-auto flex min-h-svh max-w-page flex-col justify-end px-5 pt-24 pb-8 sm:px-10 sm:pb-10 hero-wide:justify-center hero-wide:pt-28"
+        className="relative mx-auto flex min-h-svh max-w-page flex-col justify-end px-5 pt-[max(46svh,20rem)] pb-8 sm:px-10 sm:pb-10 hero-wide:justify-center hero-wide:pt-28"
       >
-        <div className="flex max-w-xl flex-col hero-wide:max-w-[46%]">
+        <div ref={copy} className="flex max-w-xl flex-col sm:max-w-2xl hero-wide:max-w-[46%]">
           <motion.div {...fadeIn(0)} className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 sm:mb-7">
             <span className="glass-chip inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[0.75rem] text-[#e7e3dc]">
               <span aria-hidden="true" className="relative flex h-1.5 w-1.5">
@@ -106,13 +125,13 @@ export default function Hero() {
             <span className="block overflow-hidden pb-[0.08em]">
               <motion.span
                 {...rise(0)}
-                className="block bg-linear-to-b from-[#fbf8f3] via-[#e9e4dc] to-[#8f8a83] bg-clip-text text-[15.5vw] text-transparent sm:text-[11vw] hero-wide:text-[min(7.4vw,7.25rem)]"
+                className="block bg-linear-to-b from-[#fbf8f3] via-[#e9e4dc] to-[#8f8a83] bg-clip-text text-[15.5vw] text-transparent sm:text-[min(11vw,6.75rem)] hero-wide:text-[min(7.4vw,7.25rem)]"
               >
                 {hero.name}
               </motion.span>
             </span>
             <span className="block overflow-hidden pb-[0.1em]">
-              <motion.span {...rise(0.09)} className="block text-[7.6vw] sm:text-[5.4vw] hero-wide:text-[min(3.9vw,3.8rem)]">
+              <motion.span {...rise(0.09)} className="block text-[7.6vw] sm:text-[min(5.4vw,3.4rem)] hero-wide:text-[min(3.9vw,3.8rem)]">
                 <span className="text-accent">{hero.role[0]}</span>{" "}
                 <span className="bg-linear-to-b from-[#f2efea] to-[#9d9890] bg-clip-text text-transparent">{hero.role[1]}</span>
               </motion.span>
