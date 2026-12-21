@@ -3,7 +3,7 @@
 import { motion, MotionValue, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { capabilities, jobs, principles } from "@/data/redesign";
+import { jobs, principles, skillAreas } from "@/data/redesign";
 import { contact } from "@/data/contact";
 import { skills } from "@/data/skills";
 import { MaskLines, Reveal } from "./Reveal";
@@ -26,7 +26,7 @@ export function Numbers() {
   const lineW = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
   const stats = [
     { to: 3, label: "Production products", sub: "Designed, built & deployed solo" },
-    { to: 4, label: "Engineering internships", sub: "One ongoing, full-time" },
+    { to: 4, label: "Engineering internships", sub: "Now a junior full-stack developer" },
     { to: skills.length, label: "Tools in daily use", sub: "Across the full stack" },
     { to: 3, label: "User roles per system", sub: "Customer · Vendor · Admin" },
   ];
@@ -38,12 +38,12 @@ export function Numbers() {
       <dl className="grid grid-cols-2 gap-y-10 pt-8 sm:gap-y-12 sm:pt-10 lg:grid-cols-4">
         {stats.map((s, i) => (
           <Reveal key={s.label} delay={i * 0.08} y={40} className="flex flex-col gap-3 pr-4 sm:pr-6">
-            <dd className="font-display text-7xl leading-none sm:text-8xl lg:text-[120px]">
+            <dd className="font-display text-7xl leading-none sm:text-8xl lg:text-[7.5rem]">
               <ScrollNumber to={s.to} progress={scrollYProgress} />
             </dd>
             <dt className="flex flex-col gap-1">
-              <span className="text-[15px] text-[#e7e3dc]">{s.label}</span>
-              <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#7e7b76]">{s.sub}</span>
+              <span className="text-[0.9375rem] text-[#e7e3dc]">{s.label}</span>
+              <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-[#7e7b76]">{s.sub}</span>
             </dt>
           </Reveal>
         ))}
@@ -80,21 +80,21 @@ export function Principles() {
         <div className="mx-auto w-full max-w-350 px-5 sm:px-10">
           <SectionHead index="02" label="Approach" title="How I" accent="build." aside="The habits behind the work — the same ones I bring to a team on day one. Keep scrolling →" />
         </div>
-        <motion.ol ref={track} style={{ x: reduce ? 0 : x }} className="flex w-max gap-4 sm:gap-5 pl-5 sm:pl-10 lg:pl-[max(2.5rem,calc((100vw-1400px)/2+2.5rem))]">
+        <motion.ol ref={track} style={{ x: reduce ? 0 : x }} className="flex w-max gap-4 sm:gap-5 pl-5 sm:pl-10 lg:pl-[max(2.5rem,calc((100vw-87.5rem)/2+2.5rem))]">
           {principles.map((p, i) => (
-            <li key={p.k} className="flex min-h-[min(46svh,380px)] w-[80vw] max-w-130 shrink-0 flex-col justify-between gap-6 rounded-3xl border border-white/10 bg-[#121212] p-6 sm:h-[52vh] sm:max-h-115 sm:w-[60vw] sm:p-8 lg:w-[38vw] lg:p-12" style={{ transform: `rotate(${i % 2 ? 1.2 : -1.2}deg)` }}>
+            <li key={p.k} className="flex min-h-[min(46svh,23.75rem)] w-[80vw] max-w-130 shrink-0 flex-col justify-between gap-6 rounded-3xl border border-white/10 bg-[#121212] p-6 sm:h-[52vh] sm:max-h-115 sm:w-[60vw] sm:p-8 lg:w-[38vw] lg:p-12" style={{ transform: `rotate(${i % 2 ? 1.2 : -1.2}deg)` }}>
               <div className="flex items-start justify-between">
-                <span className="font-display text-[84px] leading-[0.8] text-white/8 sm:text-[120px] lg:text-[160px]">{p.k}</span>
+                <span className="font-display text-[5.25rem] leading-[0.8] text-white/8 sm:text-[7.5rem] lg:text-[10rem]">{p.k}</span>
                 <span className="h-3 w-3 rounded-full bg-accent" />
               </div>
               <div className="flex flex-col gap-4">
-                <h3 className="font-display text-[32px] leading-tight sm:text-4xl lg:text-5xl">{p.title}</h3>
-                <p className="max-w-md text-[15px] leading-relaxed text-[#a9a6a0] sm:text-base">{p.body}</p>
+                <h3 className="font-display text-[2rem] leading-tight sm:text-4xl lg:text-5xl">{p.title}</h3>
+                <p className="max-w-md text-[0.9375rem] leading-relaxed text-[#a9a6a0] sm:text-base">{p.body}</p>
               </div>
             </li>
           ))}
           <li className="flex w-[64vw] max-w-105 shrink-0 items-end p-6 sm:h-[52vh] sm:max-h-115 sm:w-[50vw] sm:p-8 lg:w-[30vw]">
-            <p className="font-serif-i text-[32px] leading-tight text-[#bfbab2] sm:text-4xl lg:text-5xl">Fewer moving parts. <span className="text-accent">Better products.</span></p>
+            <p className="font-serif-i text-[2rem] leading-tight text-[#bfbab2] sm:text-4xl lg:text-5xl">Fewer moving parts. <span className="text-accent">Better products.</span></p>
           </li>
         </motion.ol>
         <div className="mx-auto w-full max-w-350 px-5 sm:px-10">
@@ -105,7 +105,7 @@ export function Principles() {
   );
 }
 
-/* ---------- Capabilities: cards pop in from different directions ---------- */
+/* ---------- Skills: cards pop in from different directions ---------- */
 // Offsets are a share of the card's own width, so phones get a proportionate fly-in.
 const entries = [
   { x: "-34%", y: 60, r: -10 },
@@ -114,13 +114,13 @@ const entries = [
   { x: "28%", y: 160, r: -7 },
 ];
 
-export function Capabilities() {
+export function Skills() {
   const reduce = useReducedMotion();
   return (
-    <section className="mx-auto flex max-w-350 flex-col gap-10 px-5 pt-28 sm:gap-14 sm:px-10 lg:pt-48">
-      <SectionHead index="03" label="Capabilities" title="What I" accent="do." />
+    <section id="skills" className="mx-auto flex max-w-350 flex-col gap-10 px-5 pt-28 sm:gap-14 sm:px-10 lg:pt-48">
+      <SectionHead index="03" label="Skills" title="What I" accent="do." />
       <div className="grid gap-5 md:grid-cols-2">
-        {capabilities.map((c, i) => (
+        {skillAreas.map((c, i) => (
           <motion.article
             key={c.title}
             initial={reduce ? false : { opacity: 0, x: entries[i].x, y: entries[i].y, rotate: entries[i].r, scale: 0.85 }}
@@ -136,10 +136,10 @@ export function Capabilities() {
               <span className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-sm transition group-hover:rotate-45 group-hover:border-accent group-hover:text-accent">↗</span>
             </div>
             <div className="relative flex flex-col gap-5">
-              <h3 className="font-display text-[32px] leading-tight sm:text-4xl lg:text-[44px]">{c.title}</h3>
-              <p className="max-w-md text-[15px] leading-relaxed text-[#a9a6a0]">{c.body}</p>
+              <h3 className="font-display text-[2rem] leading-tight sm:text-4xl lg:text-[2.75rem]">{c.title}</h3>
+              <p className="max-w-md text-[0.9375rem] leading-relaxed text-[#a9a6a0]">{c.body}</p>
               <ul className="flex flex-wrap gap-2">
-                {c.tags.map((t) => <li key={t} className="rounded-full border border-white/10 px-3 py-1 font-mono text-[11px] text-[#bfbab2]">{t}</li>)}
+                {c.tags.map((t) => <li key={t} className="rounded-full border border-white/10 px-3 py-1 font-mono text-[0.6875rem] text-[#bfbab2]">{t}</li>)}
               </ul>
             </div>
           </motion.article>
@@ -160,9 +160,9 @@ function JobRow({ j, i, progress, total }: { j: (typeof jobs)[number]; i: number
     <li className="relative py-8 pl-8 sm:py-10 sm:pl-10 md:pl-16">
       <motion.span style={reduce ? undefined : { scale: dot }} className={`absolute top-10 sm:top-12 left-0 h-3.5 w-3.5 -translate-x-1/2 rounded-full border-2 ${j.current ? "border-accent bg-accent" : "border-[#f2efea] bg-[#0b0b0b]"}`} />
       <motion.div style={reduce ? undefined : { opacity, x }} className="grid gap-3 md:grid-cols-12 md:items-baseline">
-        <span className={`font-mono text-[11px] uppercase tracking-[0.16em] md:col-span-3 ${j.current ? "text-accent" : "text-[#7e7b76]"}`}>{j.when}</span>
-        <span className="font-display text-[28px] leading-tight sm:text-3xl md:col-span-4 lg:text-[40px]">{j.org}</span>
-        <span className="text-[15px] leading-relaxed text-[#a9a6a0] md:col-span-5">{j.what}</span>
+        <span className={`font-mono text-[0.6875rem] uppercase tracking-[0.16em] md:col-span-3 ${j.current ? "text-accent" : "text-[#7e7b76]"}`}>{j.when}</span>
+        <span className="font-display text-[1.75rem] leading-tight sm:text-3xl md:col-span-4 lg:text-[2.5rem]">{j.org}</span>
+        <span className="text-[0.9375rem] leading-relaxed text-[#a9a6a0] md:col-span-5">{j.what}</span>
       </motion.div>
     </li>
   );
@@ -180,7 +180,7 @@ export function Experience() {
         <motion.span aria-hidden="true" style={{ height: h }} className="absolute top-0 left-0 w-px bg-accent" />
         {jobs.map((j, i) => <JobRow key={j.org} j={j} i={i} total={jobs.length} progress={scrollYProgress} />)}
       </ol>
-      <Reveal className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#7e7b76]">
+      <Reveal className="font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-[#7e7b76]">
         Education — B.E., S. P. B. Patel Engineering College · 2022 — 2026
       </Reveal>
     </section>
@@ -197,12 +197,12 @@ export function Contact() {
     toast.success("Email copied", { description: contact.email });
   };
   return (
-    <section ref={ref} id="contact" className="relative mx-auto flex max-w-350 flex-col gap-10 overflow-hidden px-5 pt-32 pb-10 sm:gap-12 sm:px-10 sm:pt-44 sm:pb-12 lg:pt-56">
-      <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-1/2 h-[60vh] w-[80vw] -translate-x-1/2 rounded-full bg-accent/10 blur-[140px]" />
-      <Reveal y={20} className="relative font-mono text-[11px] uppercase tracking-[0.2em] text-[#7e7b76]">
+    <section ref={ref} id="contact" className="relative mx-auto flex max-w-350 flex-col gap-10 overflow-hidden px-5 pt-32 pb-24 sm:gap-12 sm:px-10 sm:pt-44 lg:pt-56">
+      <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-1/2 h-[60vh] w-[80vw] -translate-x-1/2 rounded-full bg-accent/10 blur-[8.75rem]" />
+      <Reveal y={20} className="relative font-mono text-[0.6875rem] uppercase tracking-[0.2em] text-[#7e7b76]">
         <span className="text-accent">05</span> / Contact
       </Reveal>
-      <motion.h2 style={{ scale }} className="font-display relative origin-left text-[14vw] leading-[0.9] lg:text-[168px]">
+      <motion.h2 style={{ scale }} className="font-display relative origin-left text-[14vw] leading-[0.9] lg:text-[10.5rem]">
         <MaskLines lines={["Have a product", <span key="a">in mind? <span className="font-serif-i text-accent">Let&rsquo;s talk.</span></span>]} />
       </motion.h2>
       <Reveal className="relative flex flex-col gap-8 border-t border-white/10 pt-8 md:flex-row md:items-center md:justify-between">
@@ -220,7 +220,7 @@ export function Contact() {
           <a href="https://instagram.com/fenil_khatri_913" target="_blank" rel="noreferrer" className="text-[#a9a6a0] hover:text-white">Instagram ↗</a>
         </nav>
       </Reveal>
-      <footer className="relative mt-10 flex flex-col gap-3 sm:mt-16 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4 border-t border-white/10 pt-6 font-mono text-[11px] uppercase tracking-[0.16em] text-[#7e7b76]">
+      <footer className="relative mt-10 flex flex-col gap-3 sm:mt-16 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4 border-t border-white/10 pt-6 font-mono text-[0.6875rem] uppercase tracking-[0.16em] text-[#7e7b76]">
         <span>© {new Date().getFullYear()} Fenil Khatri — Designed & engineered in-house</span>
         <span className="hidden [@media(pointer:fine)]:inline">Press <kbd className="rounded border border-white/20 px-1.5 py-0.5">⌘K</kbd> to navigate</span>
         <a href="https://github.com/FenilKhatri/portfolio" target="_blank" rel="noreferrer" className="hover:text-white">View source ↗</a>

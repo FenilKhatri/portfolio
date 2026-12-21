@@ -2,14 +2,14 @@ import Intro from "@/components/redesign/Intro";
 import Nav from "@/components/redesign/Nav";
 import Hero from "@/components/redesign/Hero";
 import Work from "@/components/redesign/Work";
-import { Capabilities, Contact, Experience, Numbers, Principles } from "@/components/redesign/Sections";
-import { CommandMenu, Cursor, SmoothScroll } from "@/components/redesign/Chrome";
+import { Contact, Experience, Numbers, Principles, Skills } from "@/components/redesign/Sections";
+import { BackToTop, CommandMenu, Cursor, SmoothScroll } from "@/components/redesign/Chrome";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://fenil-khatri.vercel.app"),
   title: "Fenil Khatri | MERN Stack Developer & Software Engineer",
-  description: "Portfolio of Fenil Khatri, a Software Engineering Intern and MERN Stack Developer specializing in building high-performance, responsive web applications using Next.js, React, and TypeScript.",
+  description: "Portfolio of Fenil Khatri, a Junior Full Stack Developer (MERN) specializing in building high-performance, responsive web applications using Next.js, React, and TypeScript.",
   keywords: [
     "Fenil Khatri",
     "MERN Stack Developer",
@@ -49,6 +49,7 @@ export default function Home() {
       <SmoothScroll />
       <Cursor />
       <CommandMenu />
+      <BackToTop />
       <Intro />
       <Nav />
       <main>
@@ -56,7 +57,7 @@ export default function Home() {
         <Numbers />
         <Work />
         <Principles />
-        <Capabilities />
+        <Skills />
         <Experience />
         <Contact />
       </main>

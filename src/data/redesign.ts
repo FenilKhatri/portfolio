@@ -56,20 +56,21 @@ export const showcase = [
 ];
 
 export const jobs = [
-  { org: "Prestious IT Solutions", what: "MERN developer on production apps — Next.js, TypeScript, Redux Toolkit, MySQL + Sequelize.", when: "May — Present · Surat", current: true },
+  { org: "Upmetrics Solution", what: "Junior full-stack developer.", when: "November — Present", current: true },
+  { org: "Prestious IT Solutions", what: "MERN developer on production apps — Next.js, TypeScript, Redux Toolkit, MySQL + Sequelize.", when: "May — October · Surat", current: false },
   { org: "Unified Mentor", what: "Built ElderNest and TravelBharat end to end, including Google OAuth.", when: "3 months · Remote", current: false },
   { org: "BrainyBeam Info-Tech", what: "Built the FreshMart marketplace — auth, products, cart and orders.", when: "3 months · Remote", current: false },
   { org: "InfoLabz IT Services", what: "Frontend internship — React fundamentals, hooks and API handling.", when: "15 days · Remote", current: false },
 ];
 
 export const stackGroups = [
-  { label: "Frontend", items: ["React", "Next.js", "TypeScript", "Tailwind CSS", "Redux Toolkit", "Framer Motion", "Three.js"] },
+  { label: "Frontend", items: ["React", "Next.js", "TypeScript", "Tailwind CSS", "Redux Toolkit", "Framer Motion"] },
   { label: "Backend", items: ["Node.js", "Express", "REST APIs", "JWT · OAuth"] },
   { label: "Data", items: ["MongoDB", "Mongoose", "MySQL", "Sequelize"] },
   { label: "Ship", items: ["Git · GitHub", "Vercel", "Render", "Postman", "Figma"] },
 ];
 
-export const ticker = ["React", "Next.js", "Node.js", "Express", "MongoDB", "TypeScript", "MySQL", "Tailwind", "Three.js", "Framer Motion"];
+export const ticker = ["React", "Next.js", "Node.js", "Express", "MongoDB", "TypeScript", "MySQL", "Tailwind", "Framer Motion"];
 
 export const principles = [
   { k: "01", title: "Model the data first", body: "Most bugs are schema bugs in disguise. I design the collections and relations before the first screen." },
@@ -78,9 +79,10 @@ export const principles = [
   { k: "04", title: "Motion with intent", body: "Animation should explain what changed. If it doesn't help, it doesn't ship." },
 ];
 
-export const capabilities = [
+/** The Skills section: what I do, and the tools I do it with. */
+export const skillAreas = [
   { title: "Product engineering", body: "Taking an idea from schema to deployed product — auth, payments, roles, dashboards.", tags: ["Next.js", "Node.js", "MongoDB", "MySQL"] },
   { title: "Frontend architecture", body: "Typed, component-driven UIs with predictable state and responsive layouts.", tags: ["React", "TypeScript", "Redux Toolkit", "Tailwind"] },
   { title: "APIs & integrations", body: "REST APIs, JWT and OAuth, Razorpay, ORMs and clean error handling.", tags: ["Express", "JWT · OAuth", "Razorpay", "Sequelize"] },
-  { title: "Interaction & 3D", body: "Motion systems and WebGL moments that make an interface feel crafted.", tags: ["Framer Motion", "Three.js", "GLSL", "Figma"] },
+  { title: "Interaction & motion", body: "Purposeful animation and responsive layouts that make an interface feel crafted.", tags: ["Framer Motion", "Responsive design", "Figma"] },
 ];

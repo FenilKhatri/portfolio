@@ -64,8 +64,18 @@ body {
   font-family: var(--font-body);
 }
 
+/*
+ * Large screens: the layout is drawn for 1440 x 810+ and sized in rem, so it scales up as a
+ * whole instead of sitting small in the middle. 16px (no change) up to 1440 wide; then it grows
+ * with the screen, held back by the height so sticky sections still fit. Breakpoints are
+ * unaffected (media queries always use the browser's default size).
+ */
+html {
+  font-size: clamp(16px, min(1.1111vw, 1.9753vh), 36px);
+}
+
 section {
-  scroll-margin-top: 85px;
+  scroll-margin-top: 5.3125rem;
 }
 
 h1,

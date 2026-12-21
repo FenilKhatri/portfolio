@@ -75,7 +75,7 @@ export default function RootLayout({
               "@context": "https://schema.org",
               "@type": "Person",
               name: "Fenil Khatri",
-              jobTitle: "Software Engineering Intern",
+              jobTitle: "Junior Full Stack Developer",
               url: "https://fenil-khatri.vercel.app",
               sameAs: [
                 "https://github.com/FenilKhatri",

@@ -1,7 +1,7 @@
 "use client";
 
 import Lenis from "lenis";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { contact } from "@/data/contact";
@@ -9,10 +9,14 @@ import { profile } from "@/data/profile";
 import { useFinePointer } from "./useMedia";
 
 /* ---------- Smooth scroll ---------- */
+/** The running smooth scroller, so other controls can glide with it. */
+let smoothScroller: Lenis | null = null;
+
 export function SmoothScroll() {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const lenis = new Lenis({ duration: 1.15, anchors: { offset: -20 }, smoothWheel: true });
+    smoothScroller = lenis;
     let raf = 0;
     const loop = (t: number) => {
       lenis.raf(t);
@@ -22,9 +26,55 @@ export function SmoothScroll() {
     return () => {
       cancelAnimationFrame(raf);
       lenis.destroy();
+      smoothScroller = null;
     };
   }, []);
   return null;
+}
+
+/* ---------- Back to top: bottom right, once the hero is behind you; the ring fills as you scroll ---------- */
+export function BackToTop() {
+  const reduce = useReducedMotion();
+  const { scrollY, scrollYProgress } = useScroll();
+  const [show, setShow] = useState(false);
+  useMotionValueEvent(scrollY, "change", (y) => setShow(y > window.innerHeight * 0.8));
+
+  const up = () => {
+    if (smoothScroller) smoothScroller.scrollTo(0, { duration: 1.4 });
+    else window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    // keyboard users continue from the top of the page, not from a button that is about to disappear
+    const home = document.getElementById("home");
+    home?.setAttribute("tabindex", "-1");
+    home?.focus({ preventScroll: true });
+  };
+
+  return (
+    <AnimatePresence>
+      {show && (
+        <motion.button
+          key="back-to-top"
+          type="button"
+          onClick={up}
+          aria-label="Back to top"
+          data-cursor="Top"
+          initial={reduce ? false : { opacity: 0, scale: 0.6, y: 16 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.6, y: 16 }}
+          transition={{ type: "spring", stiffness: 320, damping: 24 }}
+          whileTap={{ scale: 0.9 }}
+          className="glass group fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-70 grid h-12 w-12 place-items-center rounded-full text-[#f2efea] outline-offset-4 focus-visible:outline-2 focus-visible:outline-accent sm:right-6 sm:bottom-6"
+        >
+          <svg aria-hidden="true" viewBox="0 0 48 48" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90">
+            <circle cx="24" cy="24" r="22" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="1.5" />
+            <motion.circle cx="24" cy="24" r="22" fill="none" stroke="var(--accent)" strokeWidth="1.5" strokeLinecap="round" style={{ pathLength: scrollYProgress }} />
+          </svg>
+          <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" />
+          </svg>
+        </motion.button>
+      )}
+    </AnimatePresence>
+  );
 }
 
 /* ---------- Custom cursor: dot + trailing ring, grows on links ---------- */
@@ -105,6 +155,7 @@ export function CommandMenu() {
       { group: "Navigate", label: "Home", hint: "↵", run: () => go("home") },
       { group: "Navigate", label: "Case studies", hint: "↵", run: () => go("work") },
       { group: "Navigate", label: "Principles", hint: "↵", run: () => go("principles") },
+      { group: "Navigate", label: "Skills", hint: "↵", run: () => go("skills") },
       { group: "Navigate", label: "Experience", hint: "↵", run: () => go("experience") },
       { group: "Navigate", label: "Contact", hint: "↵", run: () => go("contact") },
       {
@@ -179,27 +230,27 @@ export function CommandMenu() {
                 if (e.key === "Enter") list[active]?.run();
               }}
               placeholder={fine ? "Type a command or search…" : "Search…"}
-              className="w-full border-b border-white/10 bg-transparent px-5 py-4 text-[15px] text-[#f2efea] outline-none placeholder:text-[#7e7b76]"
+              className="w-full border-b border-white/10 bg-transparent px-5 py-4 text-[0.9375rem] text-[#f2efea] outline-none placeholder:text-[#7e7b76]"
             />
             <ul className="max-h-[60svh] overflow-y-auto overscroll-contain p-2 sm:max-h-80" role="listbox" aria-label="Commands">
               {list.map((c, i) => (
                 <li key={c.label} role="option" aria-selected={i === active}>
                   {(i === 0 || list[i - 1].group !== c.group) && (
-                    <span className="block px-3 pt-3 pb-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[#7e7b76]">{c.group}</span>
+                    <span className="block px-3 pt-3 pb-1 font-mono text-[0.625rem] uppercase tracking-[0.18em] text-[#7e7b76]">{c.group}</span>
                   )}
                   <button
                     onMouseEnter={() => setActive(i)}
                     onClick={c.run}
-                    className={`flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-[15px] sm:min-h-0 sm:text-sm ${i === active ? "bg-white/8 text-white" : "text-[#c9c5be]"}`}
+                    className={`flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-[0.9375rem] sm:min-h-0 sm:text-sm ${i === active ? "bg-white/8 text-white" : "text-[#c9c5be]"}`}
                   >
                     {c.label}
-                    <kbd className="font-mono text-[11px] text-[#7e7b76]">{c.hint}</kbd>
+                    <kbd className="font-mono text-[0.6875rem] text-[#7e7b76]">{c.hint}</kbd>
                   </button>
                 </li>
               ))}
               {list.length === 0 && <li className="px-3 py-6 text-center text-sm text-[#7e7b76]">No results</li>}
             </ul>
-            <div className="hidden justify-between border-t border-white/10 px-4 py-2.5 [@media(pointer:fine)]:flex font-mono text-[10px] uppercase tracking-widest text-[#7e7b76]">
+            <div className="hidden justify-between border-t border-white/10 px-4 py-2.5 [@media(pointer:fine)]:flex font-mono text-[0.625rem] uppercase tracking-widest text-[#7e7b76]">
               <span>↑↓ navigate · ↵ select</span><span>esc close</span>
             </div>
           </motion.div>
