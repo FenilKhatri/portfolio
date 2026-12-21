@@ -47,6 +47,10 @@ function hasWebGL(): boolean {
   }
 }
 
+let cached: Quality | null = null;
+/** The current browser's tier, worked out once per page load. Browser only. */
+export const currentQuality = (): Quality => (cached ??= detectQuality());
+
 /** Reads the current browser. Call only in the browser. */
 export function detectQuality(): Quality {
   const nav = navigator as NavigatorExtras;

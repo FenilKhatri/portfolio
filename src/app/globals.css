@@ -249,7 +249,3 @@ html.lenis, html.lenis body { height: auto; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 4px 14px -6px rgba(0, 0, 0, 0.5);
 }
 
-/* Case-study deck: on short phones drop the one-line summary so the screenshot keeps its room */
-@container deck (max-height: 520px) {
-  .deck-line { display: none; }
-}

@@ -122,7 +122,10 @@ function GaugeArt({ on }: ArtProps) {
       {Array.from({ length: 13 }, (_, i) => {
         const a = Math.PI + (i / 12) * Math.PI;
         const [c, s] = [Math.cos(a), Math.sin(a)];
-        return <line key={i} x1={200 + c * 102} y1={170 + s * 102} x2={200 + c * (i % 3 ? 106 : 110)} y2={170 + s * (i % 3 ? 106 : 110)} stroke="#3d3c38" strokeWidth={1.5} />;
+        // rounded, so the server's and the browser's last-digit trig differences can't break hydration
+        const r = (v: number) => Math.round(v * 100) / 100;
+        const outer = i % 3 ? 106 : 110;
+        return <line key={i} x1={r(200 + c * 102)} y1={r(170 + s * 102)} x2={r(200 + c * outer)} y2={r(170 + s * outer)} stroke="#3d3c38" strokeWidth={1.5} />;
       })}
       <path d={arc} fill="none" stroke="#232321" strokeWidth={12} strokeLinecap="round" />
       <motion.path

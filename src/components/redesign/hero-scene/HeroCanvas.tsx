@@ -1,6 +1,6 @@
 "use client";
 
-import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
+import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import type { MotionValue } from "framer-motion";
 import { useRef, useState } from "react";
@@ -16,6 +16,7 @@ import { Planet } from "./Planet";
 import { createRig, Rig } from "./Rig";
 import type { RigState } from "./Rig";
 import { Shapes } from "./Shapes";
+import { Studio } from "./Studio";
 
 /** Camera field of view and resting distance; the layout below is worked out from these. */
 const FOV = 30;
@@ -90,19 +91,7 @@ function Scene({ quality, wide, band, scroll, rigRef, onReady }: Omit<HeroCanvas
       <fog attach="fog" args={["#0b0b0b", 11, 27]} />
       <Haze position={[anchor[0], anchor[1] + 0.3, -7]} />
 
-      <ambientLight intensity={0.16} />
-      <directionalLight position={[3, 5, 6]} intensity={2.2} color="#f3eee8" />
-      <directionalLight position={[-5, 2.5, -7]} intensity={1.9} color="#ff4a1c" />
-      <directionalLight position={[7, 1.5, -5]} intensity={1.5} color="#7f90b4" />
-
-      {/* studio reflections, rendered once from light panels: no image download */}
-      <Environment frames={1} resolution={lite ? 128 : 256} environmentIntensity={1.25}>
-        <Lightformer form="rect" intensity={2.4} position={[0, 4, 3]} scale={[8, 1.6, 1]} />
-        <Lightformer form="rect" intensity={1.9} position={[0, 6, -4]} scale={[10, 2.5, 1]} />
-        <Lightformer form="rect" intensity={1.8} position={[-6, 1, 1]} scale={[2.5, 7, 1]} />
-        <Lightformer form="rect" intensity={1.4} position={[6, 0.5, 2]} scale={[2.5, 7, 1]} />
-        <Lightformer form="ring" color="#ff4a1c" intensity={4} position={[-3, -1, -6]} scale={2.5} />
-      </Environment>
+      <Studio lite={lite} />
 
       <group position={anchor} scale={scale}>
         <LaptopMotion rigRef={rigRef} wide={wide}>

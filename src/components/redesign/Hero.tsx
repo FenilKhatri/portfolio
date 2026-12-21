@@ -5,8 +5,7 @@ import { getImageProps } from "next/image";
 import { motion, MotionConfig, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { hero } from "@/data/hero";
-import { detectQuality } from "./hero-scene/quality";
-import type { Quality } from "./hero-scene/quality";
+import { currentQuality } from "./hero-scene/quality";
 import { useMedia } from "./useMedia";
 
 /** The 3D scene loads in its own chunk, after the page is interactive. */
@@ -17,8 +16,6 @@ const INTRO = 1.5; // the opening curtain lifts after this many seconds
 /** Side-by-side layout. Must match the `hero-wide` variant in globals.css. */
 const WIDE_QUERY = "(min-width: 1024px) and (min-aspect-ratio: 11/10)";
 
-let quality: Quality | null = null;
-const getQuality = () => (quality ??= detectQuality());
 const noSubscribe = () => () => undefined;
 
 /** Pre-rendered stills of the scene: under it while it loads, and instead of it with reduced motion or no WebGL. */
@@ -46,7 +43,7 @@ function Poster() {
 export default function Hero() {
   const reduce = useReducedMotion();
   const wide = useMedia(WIDE_QUERY, true);
-  const tier = useSyncExternalStore(noSubscribe, getQuality, () => null);
+  const tier = useSyncExternalStore(noSubscribe, currentQuality, () => null);
   const [ready, setReady] = useState(false);
   const [active, setActive] = useState(true);
   const [introAt] = useState(() => performance.now() + INTRO * 1000);
