@@ -36,7 +36,7 @@ export default function Hero() {
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-size-[calc(100%/6)_100%]" />
       <div aria-hidden="true" className="pointer-events-none absolute top-1/2 right-[-10%] h-[70vh] w-[70vh] -translate-y-1/2 rounded-full bg-accent/10 blur-[7.5rem]" />
 
-      <div className="relative mx-auto flex min-h-svh max-w-350 flex-col px-5 pt-20 pb-8 sm:px-10 sm:pt-24 lg:pt-28">
+      <div className="relative mx-auto flex min-h-svh max-w-page flex-col px-5 pt-20 pb-8 sm:px-10 sm:pt-24 lg:pt-28">
         <motion.div
           style={{ opacity: reduce ? 1 : fade }}
           className="relative mx-auto aspect-square w-full max-w-[min(32.5rem,52svh)] lg:absolute lg:top-0 lg:right-0 lg:bottom-0 lg:mx-0 lg:aspect-auto lg:w-[56%] lg:max-w-none"

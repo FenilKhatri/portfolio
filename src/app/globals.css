@@ -74,6 +74,19 @@ html {
   font-size: clamp(16px, min(1.1111vw, 1.9753vh), 36px);
 }
 
+/*
+ * Page width: the screen minus a slim 1.25rem margin each side, as on the 1440 design, so big
+ * screens use the full width. Never narrower than 87.5rem (laptops look the same), and capped at
+ * 110rem so on ultra-wide monitors the case-study cards still fit the screen height.
+ */
+:root {
+  --page-max: max(87.5rem, min(calc(100vw - 2.5rem), 110rem));
+}
+
+@utility max-w-page {
+  max-width: var(--page-max);
+}
+
 section {
   scroll-margin-top: 5.3125rem;
 }

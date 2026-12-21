@@ -100,7 +100,7 @@ export default function Work() {
   const counter = useTransform(scrollYProgress, (v) => `0${Math.min(showcase.length, Math.floor(v * showcase.length) + 1)}`);
 
   return (
-    <section id="work" className="mx-auto max-w-350 px-5 pt-24 sm:px-10 sm:pt-32 lg:pt-44">
+    <section id="work" className="mx-auto max-w-page px-5 pt-24 sm:px-10 sm:pt-32 lg:pt-44">
       <SectionHead index="01" label="Case studies" title="Selected" accent="work." aside="Three production products. Each one designed, engineered and deployed by me — schema, API, interface and motion." />
 
       {deck && (

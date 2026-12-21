@@ -52,9 +52,8 @@ export default function Nav() {
     >
       <motion.div
         onPointerMove={move}
-        animate={{ maxWidth: scrolled ? "51rem" : "87.5rem" }}
-        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-        className="glass relative flex w-full items-center justify-between gap-3 rounded-full py-2 pr-2 pl-2.5"
+        style={{ maxWidth: scrolled ? "51rem" : "var(--page-max)" }}
+        className="glass relative flex w-full items-center justify-between gap-3 rounded-full py-2 pr-2 pl-2.5 transition-[max-width] duration-600 ease-[cubic-bezier(0.16,1,0.3,1)]"
       >
         {/* specular sheen that follows the cursor */}
         <motion.span aria-hidden="true" style={{ background: sheen }} className="pointer-events-none absolute inset-0 rounded-full" />

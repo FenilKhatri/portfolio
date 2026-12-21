@@ -31,7 +31,7 @@ export function Numbers() {
     { to: 3, label: "User roles per system", sub: "Customer · Vendor · Admin" },
   ];
   return (
-    <section ref={ref} aria-label="By the numbers" className="mx-auto max-w-350 px-5 pt-20 sm:pt-28 sm:px-10 lg:pt-36">
+    <section ref={ref} aria-label="By the numbers" className="mx-auto max-w-page px-5 pt-20 sm:pt-28 sm:px-10 lg:pt-36">
       <div className="relative h-px w-full bg-white/10">
         <motion.div style={{ width: lineW }} className="absolute inset-y-0 left-0 bg-accent" />
       </div>
@@ -77,10 +77,10 @@ export function Principles() {
   return (
     <section id="principles" ref={ref} className="relative mt-28 h-[320vh] sm:h-[380vh] lg:mt-48">
       <div className="sticky top-0 flex h-svh flex-col justify-center gap-6 overflow-hidden sm:gap-10">
-        <div className="mx-auto w-full max-w-350 px-5 sm:px-10">
+        <div className="mx-auto w-full max-w-page px-5 sm:px-10">
           <SectionHead index="02" label="Approach" title="How I" accent="build." aside="The habits behind the work — the same ones I bring to a team on day one. Keep scrolling →" />
         </div>
-        <motion.ol ref={track} style={{ x: reduce ? 0 : x }} className="flex w-max gap-4 sm:gap-5 pl-5 sm:pl-10 lg:pl-[max(2.5rem,calc((100vw-87.5rem)/2+2.5rem))]">
+        <motion.ol ref={track} style={{ x: reduce ? 0 : x }} className="flex w-max gap-4 sm:gap-5 pl-5 sm:pl-10 lg:pl-[max(2.5rem,calc((100vw-var(--page-max))/2+2.5rem))]">
           {principles.map((p, i) => (
             <li key={p.k} className="flex min-h-[min(46svh,23.75rem)] w-[80vw] max-w-130 shrink-0 flex-col justify-between gap-6 rounded-3xl border border-white/10 bg-[#121212] p-6 sm:h-[52vh] sm:max-h-115 sm:w-[60vw] sm:p-8 lg:w-[38vw] lg:p-12" style={{ transform: `rotate(${i % 2 ? 1.2 : -1.2}deg)` }}>
               <div className="flex items-start justify-between">
@@ -97,7 +97,7 @@ export function Principles() {
             <p className="font-serif-i text-[2rem] leading-tight text-[#bfbab2] sm:text-4xl lg:text-5xl">Fewer moving parts. <span className="text-accent">Better products.</span></p>
           </li>
         </motion.ol>
-        <div className="mx-auto w-full max-w-350 px-5 sm:px-10">
+        <div className="mx-auto w-full max-w-page px-5 sm:px-10">
           <div className="relative h-px bg-white/10"><motion.div style={{ width: bar }} className="absolute inset-y-0 left-0 bg-accent" /></div>
         </div>
       </div>
@@ -117,7 +117,7 @@ const entries = [
 export function Skills() {
   const reduce = useReducedMotion();
   return (
-    <section id="skills" className="mx-auto flex max-w-350 flex-col gap-10 px-5 pt-28 sm:gap-14 sm:px-10 lg:pt-48">
+    <section id="skills" className="mx-auto flex max-w-page flex-col gap-10 px-5 pt-28 sm:gap-14 sm:px-10 lg:pt-48">
       <SectionHead index="03" label="Skills" title="What I" accent="do." />
       <div className="grid gap-5 md:grid-cols-2">
         {skillAreas.map((c, i) => (
@@ -173,7 +173,7 @@ export function Experience() {
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 75%", "end 55%"] });
   const h = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
   return (
-    <section id="experience" className="mx-auto flex max-w-350 flex-col gap-10 px-5 pt-28 sm:gap-14 sm:px-10 lg:pt-48">
+    <section id="experience" className="mx-auto flex max-w-page flex-col gap-10 px-5 pt-28 sm:gap-14 sm:px-10 lg:pt-48">
       <SectionHead index="04" label="Experience" title="Where I've" accent="shipped." />
       <ol ref={ref} className="relative ml-2">
         <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-px bg-white/10" />
@@ -197,7 +197,7 @@ export function Contact() {
     toast.success("Email copied", { description: contact.email });
   };
   return (
-    <section ref={ref} id="contact" className="relative mx-auto flex max-w-350 flex-col gap-10 overflow-hidden px-5 pt-32 pb-24 sm:gap-12 sm:px-10 sm:pt-44 lg:pt-56">
+    <section ref={ref} id="contact" className="relative mx-auto flex max-w-page flex-col gap-10 overflow-hidden px-5 pt-32 pb-24 sm:gap-12 sm:px-10 sm:pt-44 lg:pt-56">
       <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-1/2 h-[60vh] w-[80vw] -translate-x-1/2 rounded-full bg-accent/10 blur-[8.75rem]" />
       <Reveal y={20} className="relative font-mono text-[0.6875rem] uppercase tracking-[0.2em] text-[#7e7b76]">
         <span className="text-accent">05</span> / Contact
