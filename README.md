@@ -47,7 +47,7 @@ Then `src/swarm` draws it on one canvas that lies behind the page and scrolls wi
 - Light is drawn at a quarter of the size and looked up once per pixel.
 - `pace.ts` watches the frames and lowers the resolution within a third of a second when they come late. As soon as nothing moves, the picture is drawn in full again.
 - When nobody does anything, the sparks go on at half the rate for a quarter of a minute, and then nothing is drawn at all.
-- Phones get 15,000 dots, everything else 32,000.
+- Phones get 22,000 dots, everything else 36,000.
 
 ## When it can't be drawn
 

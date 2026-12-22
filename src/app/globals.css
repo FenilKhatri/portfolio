@@ -454,10 +454,24 @@ body {
   .layers {
     margin-top: 3rem;
     ul { grid-auto-rows: 12.5rem; }
-    li { width: calc(62cqw - var(--pad)); padding-right: 5cqw; grid-template-columns: 17rem 1fr; column-gap: 1rem; align-items: center; }
+    li { position: relative; width: calc(62cqw - var(--pad)); padding-right: 5cqw; grid-template-columns: 17rem 1fr; column-gap: 1rem; align-items: center; }
     h3 { grid-row: span 2; font-size: 4.6rem; }
     .layer-what { align-self: end; margin: 0; font-size: 1.1875rem; }
     .layer-tools { align-self: start; font-size: 1.125rem; }
+    /* a thin line to its plate */
+    li::after {
+      content: "";
+      position: absolute;
+      left: calc(100% - 4cqw);
+      right: -3.5cqw;
+      top: 50%;
+      height: 5px;
+      translate: 0 -50%;
+      background: radial-gradient(circle closest-side, #ffb27a 90%, transparent) right / 5px 5px no-repeat, linear-gradient(90deg, transparent, var(--ember)) left / 100% 1px no-repeat;
+      opacity: 0.75;
+      transition: opacity 0.25s, left 0.35s;
+    }
+    li:hover::after { opacity: 1; left: calc(100% - 6cqw); }
   }
   .stack { --thread: 70%; --thread-wide: 12%; --thread-hold: 45%; right: calc(var(--pad) + 1cqw); width: 30cqw; }
 }
@@ -550,7 +564,7 @@ footer { display: flex; flex-wrap: wrap; gap: 0 1.8rem; align-items: center; mar
 /* the stage stays empty where only dots would be */
 [data-mode="flat"] :is(.stack, .head, .at) { display: none; }
 [data-mode="flat"] {
-  .layers li { padding-right: 0; }
+  .layers li { padding-right: 0; &::after { content: none; } }
   .about { display: block; }
   .path { background: linear-gradient(var(--ember), rgb(255 74 38 / 0.15)) center / 2px 100% no-repeat; }
 }

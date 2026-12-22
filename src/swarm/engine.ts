@@ -119,7 +119,7 @@ export class Engine {
     this.gl = gl;
     if (options.still) this.lively = 0;
     this.pace = new Pace(options.lite ? 0.6 : 0.5);
-    this.count = options.lite ? 15000 : 32000;
+    this.count = options.lite ? 22000 : 36000;
     this.bright = holdsLight(gl);
     const fine = gl.getExtension("EXT_texture_filter_anisotropic");
     this.sharp = fine && { name: fine.TEXTURE_MAX_ANISOTROPY_EXT, most: Math.min(8, gl.getParameter(fine.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) };
@@ -785,7 +785,7 @@ export class Engine {
     });
     screens(0);
     gl.blendFunc(gl.ONE, gl.ONE);
-    swarm(px * (this.options.lite ? 0.86 : 1), 1);
+    swarm(px * (this.options.lite ? 0.8 : 0.96), 1);
     this.drawn++;
   }
 

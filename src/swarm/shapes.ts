@@ -142,7 +142,7 @@ export function portrait(count: number, map: Bitmap, down: boolean): Shape {
     count * 0.92,
     (x, y) => {
       const tone = at(x, y, 0);
-      return at(x, y, 2) > 0.02 ? 0.13 + Math.pow(tone, 1.5) * 0.62 + at(x, y, 1) * 1.5 : 0;
+      return at(x, y, 2) > 0.02 ? 0.055 + Math.pow(tone, 1.4) * 0.75 + at(x, y, 1) * 1.3 : 0;
     },
     next,
     (x, y) => {
