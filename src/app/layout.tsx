@@ -3,17 +3,10 @@ import localFont from "next/font/local";
 import { person, site } from "@/content/site";
 import "./globals.css";
 
-/** Headlines and key lettering: rounded squares, like the keys themselves. */
-const anybody = localFont({
-  src: "./fonts/anybody.woff2",
-  variable: "--font-anybody",
-  weight: "100 900",
-  declarations: [{ prop: "font-stretch", value: "50% 150%" }],
-  display: "swap",
-  adjustFontFallback: false,
-});
-
-const gothic = localFont({ src: "./fonts/special-gothic.woff2", variable: "--font-gothic", weight: "400 700", display: "swap" });
+/** League Gothic: condensed for his name across the first screen, regular for every other heading. */
+const giant = localFont({ src: "./fonts/league-gothic-condensed.woff2", variable: "--font-giant", weight: "400", display: "swap", fallback: ["Impact", "Haettenschweiler", "Arial Narrow", "sans-serif"], adjustFontFallback: false });
+const display = localFont({ src: "./fonts/league-gothic-regular.woff2", variable: "--font-display", weight: "400", display: "swap", fallback: ["Impact", "Haettenschweiler", "Arial Narrow", "sans-serif"], adjustFontFallback: false });
+const text = localFont({ src: "./fonts/geist.woff2", variable: "--font-text", weight: "100 900", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -26,7 +19,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: site.title, description: site.description },
 };
 
-export const viewport: Viewport = { themeColor: "#0b1040", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#07080f", viewportFit: "cover" };
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -40,19 +33,12 @@ const jsonLd = {
   sameAs: [person.github, person.linkedin, person.instagram],
 };
 
-/** Without scripts nothing can pin, wave or fade, so the sections simply follow one another. */
-const plain = `
-.stage-canvas,.the-key,.frame{display:none!important}
-.pinned{height:auto!important;margin:0!important;padding:3rem 0}
-.panel{position:relative;height:auto;margin:0;overflow:visible}
-.text{position:relative;inset:auto!important;width:auto!important;transform:none!important;padding:0 var(--pad)}
-.wave{opacity:1!important;grid-row:auto!important;pointer-events:auto!important;margin-bottom:3rem}
-[data-open]{grid-template-rows:1fr!important}
-`;
+/** Without scripts there is no opening to wait for and nothing that draws. CSS shows the page as it is. */
+const plain = `.curtain,.cursor,.swarm canvas,.dots-button{display:none!important}.top-button{opacity:1!important;visibility:visible!important;translate:none!important}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-stage="pending" className={`${anybody.variable} ${gothic.variable}`} suppressHydrationWarning>
+    <html lang="en" data-mode="pending" data-scene="curtain" className={`${giant.variable} ${display.variable} ${text.variable}`} suppressHydrationWarning>
       <body>
         <noscript>
           <style>{plain}</style>
