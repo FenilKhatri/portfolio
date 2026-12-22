@@ -1,5 +1,5 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, Mesh, RawShaderMaterial } from "three";
-import type { IUniform } from "three";
+import { BufferAttribute, BufferGeometry, DataTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, Mesh, RawShaderMaterial, RedFormat, UnsignedByteType } from "three";
+import type { IUniform, WebGLRenderer } from "three";
 import { lightGLSL } from "./shading.ts";
 
 /** Point on a rounded square (superellipse) of half size 1 at angle a. */
@@ -178,21 +178,28 @@ const fragment = /* glsl */ `
 export type Keycap = {
   mesh: Mesh<BufferGeometry, RawShaderMaterial>;
   setLabel: (text: string) => void;
+  /** Gets a label ready before it is needed. */
+  prepare: (text: string, renderer: WebGLRenderer) => void;
   dispose: () => void;
 };
 
-/** `font` is the CSS family the page uses for its display type, so key and headline match. */
-export function createKeycap(shared: Record<string, IUniform>, font: string, size = 1024): Keycap {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
-  const tex = new CanvasTexture(canvas);
-  tex.flipY = false;
-  tex.minFilter = LinearMipmapLinearFilter;
-  tex.magFilter = LinearFilter;
-  tex.anisotropy = 8;
+/** Labels are drawn on a square of this many pixels; the lettering takes up the middle half. */
+const LABEL_SIZE = 512;
 
-  const setLabel = (text: string) => {
+/** `font` is the CSS family the page uses for its display type, so key and headline match. */
+export function createKeycap(shared: Record<string, IUniform>, font: string): Keycap {
+  const size = LABEL_SIZE;
+  let pen: CanvasRenderingContext2D | null = null;
+  // the key changes its label in mid-air, where drawing and uploading one would be felt
+  const labels = new Map<string, DataTexture>();
+
+  const draw = (text: string) => {
+    if (!pen) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      pen = canvas.getContext("2d", { willReadFrequently: true })!;
+    }
+    const ctx = pen;
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, size, size);
     ctx.fillStyle = "#fff";
@@ -212,25 +219,45 @@ export function createKeycap(shared: Record<string, IUniform>, font: string, siz
     const lead = px * 0.98;
     const top = size / 2 - ((lines.length - 1) * lead) / 2 + px * 0.34;
     lines.forEach((l, i) => ctx.fillText(l, size / 2, top + i * lead));
+    // one channel is all the shader reads
+    const rgba = ctx.getImageData(0, 0, size, size).data;
+    const ink = new Uint8Array(size * size);
+    for (let i = 0; i < ink.length; i++) ink[i] = rgba[i * 4];
+    const tex = new DataTexture(ink, size, size, RedFormat, UnsignedByteType);
+    tex.generateMipmaps = true;
+    tex.minFilter = LinearMipmapLinearFilter;
+    tex.magFilter = LinearFilter;
+    tex.anisotropy = 8;
     tex.needsUpdate = true;
+    return tex;
+  };
+  const label = (text: string) => {
+    let tex = labels.get(text);
+    if (!tex) labels.set(text, (tex = draw(text)));
+    return tex;
   };
 
   const material = new RawShaderMaterial({
     glslVersion: GLSL3,
     vertexShader: vertex,
     fragmentShader: fragment,
-    uniforms: { ...shared, uLabel: { value: tex } },
+    uniforms: { ...shared, uLabel: { value: null } },
   });
   const geometry = keycapGeometry();
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
   return {
     mesh,
-    setLabel,
+    setLabel(text) {
+      material.uniforms.uLabel.value = label(text);
+    },
+    prepare(text, renderer) {
+      if (!labels.has(text)) renderer.initTexture(label(text));
+    },
     dispose() {
       geometry.dispose();
       material.dispose();
-      tex.dispose();
+      for (const tex of labels.values()) tex.dispose();
     },
   };
 }

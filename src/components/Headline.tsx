@@ -17,8 +17,8 @@ const glyph = (piece: string) =>
   );
 
 /**
- * A headline that behaves like the board: letters give way under the pointer, and when the big key
- * lands anywhere on screen its wave runs through them, nearest first.
+ * A headline that behaves like the board: letters give way under the pointer, and when the visitor
+ * presses the big key its wave runs through them, nearest first.
  */
 export default function Headline({ as: Tag = "h2", lines, id, className = "" }: { as?: ElementType; lines: readonly string[]; id?: string; className?: string }) {
   const ref = useRef<HTMLElement>(null);
@@ -30,8 +30,10 @@ export default function Headline({ as: Tag = "h2", lines, id, className = "" }: 
       const at = (e as CustomEvent<{ x: number; y: number }>).detail;
       const box = el.getBoundingClientRect();
       if (box.bottom < 0 || box.top > window.innerHeight) return;
-      for (const letter of el.querySelectorAll<HTMLElement>(".letter")) {
-        const r = letter.getBoundingClientRect();
+      const letters = [...el.querySelectorAll<HTMLElement>(".letter")];
+      const boxes = letters.map((l) => l.getBoundingClientRect());
+      letters.forEach((letter, i) => {
+        const r = boxes[i];
         const d = Math.hypot(r.left + r.width / 2 - at.x, r.top + r.height / 2 - at.y);
         const force = Math.max(0.25, 1 - d / 1500);
         letter.animate(
@@ -41,9 +43,9 @@ export default function Headline({ as: Tag = "h2", lines, id, className = "" }: 
             { transform: `translateY(${-0.05 * force}em) scale(${1 - 0.02 * force}, ${1 + 0.07 * force})`, offset: 0.6, easing: "ease-in-out" },
             { transform: "none" },
           ],
-          { duration: 620, delay: d / 1.25 }
+          { duration: 520, delay: Math.min(d / 2, 500) }
         );
-      }
+      });
     };
     window.addEventListener("strike", onStrike);
     return () => window.removeEventListener("strike", onStrike);
@@ -59,10 +61,10 @@ export default function Headline({ as: Tag = "h2", lines, id, className = "" }: 
             {line.split(" ").map((word, w) => (
               <span key={w}>
                 {w > 0 && " "}
-                <span className="inline-block whitespace-nowrap">
+                <span className="rise inline-block whitespace-nowrap">
                   {pieces(word).map((p, k) => (
-                    <span key={k} className="rise">
-                      <span className="letter">{glyph(p)}</span>
+                    <span key={k} className="letter">
+                      {glyph(p)}
                     </span>
                   ))}
                 </span>

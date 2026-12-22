@@ -2,7 +2,7 @@
 
 https://fenil-khatri.vercel.app
 
-The page is one 3D board of about 14,000 small keys and one big key that plays every part. The big key hops from section to section. Each landing sends a wave through the board that re-forms it: into project screens, a terraced stack, a portrait, a staircase of jobs, an arena. Press it on the opening screen and the lights come on.
+The page is one 3D board of about 15,000 small keys (half as many on phones) and one big key that plays every part. The big key hops from section to section. Each landing sends a wave through the board that re-forms it: into project screens, a terraced stack, a portrait, a staircase of jobs, an arena. Press it on the opening screen and the lights come on.
 
 Built with Next.js, React, TypeScript, Tailwind CSS and three.js.
 
@@ -35,9 +35,17 @@ Project pictures are in `public/stage`: 1600 x 1000 for large screens, 960 x 600
   - `formations.ts` holds the shapes, `flows.ts` what each product's button sets off.
   - `camera.ts` solves the camera from the page's own layout: CSS decides where a subject goes, and the lens follows.
   - `motion.ts` is the big key: hover, press, somersault.
-  - `pins.ts`, `keycap.ts` and `shading.ts` draw it in two instanced draw calls with shaders of their own.
+  - `pins.ts`, `keycap.ts` and `shading.ts` draw it, instanced, with shaders of their own.
+  - `lightmaps.ts` works out shadows and spilled light once per change of the board, on a map with a few points per key. Pixels only look them up.
 - `src/components` is the page. `StageHost.tsx` loads the engine when the browser is idle, `store.ts` carries state between the two.
-- Quality steps down by itself when frames take too long.
+
+## Keeping it smooth
+
+- `pace.ts` decides how finely to draw. It times a few frames on the visitor's own machine before the show opens, then watches the frames and lowers the resolution within half a second when they come late. A machine that can't keep up at all gets the stills.
+- When nothing moves, nothing is drawn. Anything new that moves on its own has to keep `atRest()` in `stage.ts` from being true.
+- Shaders pass no `flat` values from vertex to fragment. Browsers on Windows and Mac take a slow detour for them.
+- Scrolling is the browser's own. What changes in every frame (sky colours, the key's button) is set on the one element that shows it, never on the root.
+- Landscapes, key labels and pictures for later stops are prepared in idle moments, so landing on one never waits for them.
 
 ## When there is no 3D
 

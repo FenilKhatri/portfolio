@@ -23,7 +23,8 @@ const browser = await chromium.launch({ channel: "chrome", args: process.env.CHR
 for (const shape of shapes) {
   const page = await browser.newPage({ viewport: { width: shape.width, height: shape.height } });
   await page.addInitScript(() => {
-    // slow machines may take their time here
+    // slow machines may take their time here: software drawing will do, and nobody measures how fast it is
+    WebGL2RenderingContext.prototype.readPixels = () => {};
     const { getContext } = HTMLCanvasElement.prototype;
     HTMLCanvasElement.prototype.getContext = function (type, options) {
       return getContext.call(this, type, options && { ...options, failIfMajorPerformanceCaveat: false });
@@ -33,12 +34,10 @@ for (const shape of shapes) {
   await page.waitForFunction(() => window.stage, null, { timeout: 60_000 }); // only development exposes it
   await page.evaluate(() => stage.pause());
   await page.waitForFunction(() => stage.loaded.every(Boolean), null, { timeout: 60_000 });
-  await page.evaluate(({ width, height, ratio }) => {
-    stage.board.quiet = true;
-    stage.renderer.setPixelRatio(ratio);
-    stage.renderer.setSize(width, height, false);
-    stage.shared.uViewport.value.set(Math.floor(width * ratio), Math.floor(height * ratio));
-  }, shape);
+  await page.evaluate((ratio) => {
+    stage.fixScale(ratio);
+    stage.invites = 0; // the opening key doesn't call for attention here
+  }, shape.ratio);
 
   for (const light of ["dusk", "day"]) {
     await page.evaluate((day) => {
@@ -49,9 +48,8 @@ for (const shape of shapes) {
       const png = await page.evaluate((id) => {
         const mark = stage.layoutNow.marks.find((m) => m.id === id);
         stage.scroll(mark.at);
-        stage.advance(6);
+        stage.advance(7); // until everything has come to rest
         stage.setLabel(stage.labelFor(stage.stop));
-        stage.invite = 99;
         stage.advance(0.02);
         return stage.renderer.domElement.toDataURL("image/png");
       }, id);

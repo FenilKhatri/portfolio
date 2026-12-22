@@ -1,6 +1,5 @@
 "use client";
 
-import Lenis from "lenis";
 import { useEffect, useRef } from "react";
 import type { Box } from "@/stage/camera";
 import { moods } from "@/stage/mood";
@@ -13,29 +12,24 @@ import type { KeyPlace } from "./KeyButton";
 
 type NavigatorExtras = Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
 
-/** Asks for the graphics chip before loading any 3D code, so nobody downloads it for nothing. Null without one. */
-function graphics(): string | null {
+/** Whether there is a graphics chip to draw with. Asked before loading any 3D code, so nobody downloads it for nothing. */
+function hasGraphics() {
   try {
     const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
-    if (!gl) return null;
-    let name = String(gl.getParameter(gl.RENDERER));
-    if (/webkit/i.test(name)) name = String(gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
-    return name;
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return gl !== null;
   } catch {
-    return null;
+    return false;
   }
 }
 
-/** How much 3D this device should get, or none. The stage only ever turns quality down, so modest chips start lower. */
-function pickQuality(): { tier: Tier; level: number } | null {
+/** How many keys this device should get, or none. How finely they are drawn is measured by the stage itself. */
+function pickTier(): Tier | null {
   const nav = navigator as NavigatorExtras;
-  if (nav.connection?.saveData) return null;
-  const chip = graphics();
-  if (chip === null) return null;
+  if (nav.connection?.saveData || !hasGraphics()) return null;
   const small = window.matchMedia("(pointer: coarse)").matches || Math.min(window.innerWidth, window.innerHeight) < 600;
   const modest = (nav.hardwareConcurrency || 8) <= 4 || (nav.deviceMemory ?? 8) <= 4;
-  return { tier: small || modest ? "lite" : "high", level: /intel|mali-[gt][5-7]\d\b|adreno \(tm\) [3-5]/i.test(chip) ? 1 : 0 };
+  return small || modest ? "lite" : "high";
 }
 
 const share = (r: DOMRect, left: number, top: number, w: number, h: number): Box => ({ x: (r.left - left) / w, y: (r.top - top) / h, w: r.width / w, h: r.height / h });
@@ -44,12 +38,6 @@ const share = (r: DOMRect, left: number, top: number, w: number, h: number): Box
 const canvasSize = () => {
   const c = document.querySelector(".stage-canvas");
   return { width: c?.clientWidth || window.innerWidth, height: c?.clientHeight || window.innerHeight };
-};
-
-/** A point on screen in clip space. */
-const toClip = (x: number, y: number) => {
-  const { width, height } = canvasSize();
-  return { x: (x / width) * 2 - 1, y: 1 - (y / height) * 2 };
 };
 
 /** Reads from the page where every stop, frame and text block is. CSS decides the layout; the camera follows it. */
@@ -99,6 +87,7 @@ function measure(): Layout {
 /** The fixed canvas behind the page, and everything that keeps it in step with scrolling, pointer and layout. */
 export default function StageHost() {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const sky = useRef<HTMLDivElement>(null);
   const key = useRef<KeyPlace>(null);
 
   useEffect(() => {
@@ -106,19 +95,23 @@ export default function StageHost() {
     if (!el) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const fine = window.matchMedia("(pointer: fine)").matches;
-    const lenis = still || !fine ? null : new Lenis({ autoRaf: true, anchors: true, lerp: 0.12 });
 
     let stage: Stage | null = null;
     let gone = false;
     const root = document.documentElement;
 
+    // The sky is one element of its own. Colours set on the root would restyle the whole page on every frame.
+    const paintSky = (top: string, haze: string, horizon: number) => {
+      const s = sky.current?.style;
+      s?.setProperty("--sky", top);
+      s?.setProperty("--haze", haze);
+      s?.setProperty("--horizon", `${Math.max(horizon, 6)}%`);
+    };
     // without 3D the page dresses its own sky for each stop
     const dress = () => {
       const { stop, lights } = stageStore.get();
-      const { sky, haze } = moods[stop];
-      root.style.setProperty("--sky", sky[lights ? 1 : 0]);
-      root.style.setProperty("--haze", haze[lights ? 1 : 0]);
-      root.style.setProperty("--horizon", stop === "top" || stop === "contact" ? "46%" : "14%");
+      const { sky: top, haze } = moods[stop];
+      paintSky(top[lights ? 1 : 0], haze[lights ? 1 : 0], stop === "top" || stop === "contact" ? 46 : 14);
     };
     let undress = () => {};
     const flat = () => {
@@ -129,22 +122,24 @@ export default function StageHost() {
       undress = stageStore.subscribe(dress);
     };
 
+    let layout = measure();
+    /** a point on screen in clip space */
+    const toClip = (x: number, y: number) => ({ x: (x / layout.width) * 2 - 1, y: 1 - (y / layout.height) * 2 });
+
     // without 3D the page still knows which stop it's on, from scrolling alone
-    let marks = measure().marks;
     const follow = () => {
       if (stage) stage.scroll(window.scrollY);
       else {
-        let best = marks[0];
-        for (const m of marks) if (Math.abs(m.at - window.scrollY) < Math.abs(best.at - window.scrollY)) best = m;
+        let [best] = layout.marks;
+        for (const m of layout.marks) if (Math.abs(m.at - window.scrollY) < Math.abs(best.at - window.scrollY)) best = m;
         if (best && best.id !== stageStore.get().stop) stageStore.set({ stop: best.id, next: best.id, step: 3 });
       }
     };
     follow();
 
     const relayout = () => {
-      const l = measure();
-      marks = l.marks;
-      stage?.layout(l);
+      layout = measure();
+      stage?.layout(layout);
       follow();
     };
     // phones resize the window when the address bar slides away; only a real change of shape counts
@@ -176,10 +171,9 @@ export default function StageHost() {
     window.addEventListener("click", onClick);
     document.addEventListener("visibilitychange", onHide);
 
-    const quality = pickQuality();
+    const tier = pickTier();
     const load = async () => {
-      if (!quality) return flat();
-      const { tier, level } = quality;
+      if (!tier) return flat();
       try {
         const [{ Stage }] = await Promise.all([import("@/stage/stage"), document.fonts.ready]);
         if (gone) return;
@@ -187,7 +181,6 @@ export default function StageHost() {
         stage = new Stage({
           canvas: el,
           tier,
-          level,
           still,
           font: getComputedStyle(root).getPropertyValue("--font-key").trim() || "sans-serif",
           pictures: {
@@ -200,15 +193,12 @@ export default function StageHost() {
           events: {
             onLeave: (index, from) => stageStore.set({ next: stops[index].id, from }),
             onArrive: (index, from) => stageStore.set({ stop: stops[index].id, next: stops[index].id, from, step: 0 }),
-            onStrike: (at) => window.dispatchEvent(new CustomEvent("strike", { detail: at })),
+            // headlines answer a press; when the key lands, the new text itself comes up with the wave
+            onStrike: (at, byVisitor) => byVisitor && window.dispatchEvent(new CustomEvent("strike", { detail: at })),
             onStep: (step) => stageStore.set({ step }),
             onLights: setLights,
             onKey: (place) => key.current?.place(place),
-            onSky: (sky, haze, horizon) => {
-              root.style.setProperty("--sky", sky);
-              root.style.setProperty("--haze", haze);
-              root.style.setProperty("--horizon", `${horizon}%`);
-            },
+            onSky: paintSky,
             onGone: () => {
               stage?.dispose();
               stage = null;
@@ -216,7 +206,8 @@ export default function StageHost() {
             },
           },
         });
-        stage.layout(measure());
+        layout = measure();
+        stage.layout(layout);
         connectStage({
           press: () => stage?.press(),
           release: () => stage?.release(),
@@ -224,8 +215,13 @@ export default function StageHost() {
           attend: (x, y) => stage?.attend(x, y),
           lights: (on, from) => stage?.lights(on, from && toClip(from.x, from.y)),
         });
-        await stage.start(window.scrollY);
+        const able = await stage.start(window.scrollY);
         if (gone) return;
+        if (!able) {
+          stage.dispose();
+          stage = null;
+          return flat();
+        }
         root.dataset.stage = "live";
         stageStore.set({ mode: "live" });
         if (process.env.NODE_ENV === "development") Object.assign(window, { stage });
@@ -250,7 +246,6 @@ export default function StageHost() {
       connectStage(null);
       undress();
       stage?.dispose();
-      lenis?.destroy();
       root.dataset.stage = "pending";
       stageStore.set({ mode: "pending" });
     };
@@ -258,16 +253,19 @@ export default function StageHost() {
 
   return (
     <>
+      <div ref={sky} aria-hidden="true" className="sky" />
       <canvas ref={canvas} aria-hidden="true" className="stage-canvas" />
       <KeyButton ref={key} />
     </>
   );
 }
 
-/** Scrolls to the middle of a stop. */
+/** Scrolls to the middle of a stop. Short ways glide; for long ones the page jumps and the camera does the travelling. */
 export function goToStop(id: StopId) {
   const mark = measure().marks.find((m) => m.id === id);
-  if (mark) window.scrollTo({ top: mark.at, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  if (!mark) return;
+  const near = Math.abs(mark.at - window.scrollY) < window.innerHeight * 1.6;
+  window.scrollTo({ top: mark.at, behavior: near && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
 }
 
 export const nextStop = (id: StopId) => stops[Math.min(stopIndex(id) + 1, stops.length - 1)].id;

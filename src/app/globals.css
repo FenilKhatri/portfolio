@@ -33,18 +33,17 @@
   --font-text: var(--font-gothic), system-ui, sans-serif;
 }
 
-/* Registered, so the light switch can fade every colour on the page at once. */
+/* Registered, so the light switch can fade them (see "relight"). */
 @property --ink { syntax: "<color>"; inherits: true; initial-value: #f4f2ff; }
 @property --mist { syntax: "<color>"; inherits: true; initial-value: #bac2ef; }
 @property --pin { syntax: "<color>"; inherits: true; initial-value: #323d99; }
 @property --pin-side { syntax: "<color>"; inherits: true; initial-value: #141b57; }
-@property --sky { syntax: "<color>"; inherits: true; initial-value: #0b1040; }
-@property --haze { syntax: "<color>"; inherits: true; initial-value: #4650b8; }
+/* These belong to the sky alone, so changing them touches one element. */
+@property --sky { syntax: "<color>"; inherits: false; initial-value: #0b1040; }
+@property --haze { syntax: "<color>"; inherits: false; initial-value: #4650b8; }
+@property --horizon { syntax: "<percentage>"; inherits: false; initial-value: 46%; }
 :root {
   /* dusk */
-  --sky: #0b1040;
-  --haze: #4650b8;
-  --horizon: 50%;
   --ink: #f4f2ff;
   --mist: #bac2ef;
   --pin: #323d99;
@@ -57,17 +56,10 @@
   --pad: max(clamp(1.15rem, 3.3vw, 4rem), env(safe-area-inset-left), env(safe-area-inset-right));
   --bar: 4.5rem;
   color-scheme: dark;
-  transition: --ink 0.8s ease, --mist 0.8s ease, --pin 0.8s ease, --pin-side 0.8s ease;
-}
-
-/* The stage paints the sky frame by frame. Without it, the sky changes once per section and has to ease over by itself. */
-:root[data-stage="flat"] {
-  transition: --ink 0.8s ease, --mist 0.8s ease, --pin 0.8s ease, --pin-side 0.8s ease, --sky 0.7s ease, --haze 0.7s ease;
+  --relight: --ink 0.5s ease, --mist 0.5s ease, --pin 0.5s ease, --pin-side 0.5s ease;
 }
 
 :root[data-lights="on"] {
-  --sky: #b4c2f5;
-  --haze: #e4e9fb;
   --ink: #141b57;
   --mist: #48518c;
   --pin: #ffffff;
@@ -81,7 +73,7 @@
  * 100% is the visitor's own text size. Breakpoints are unaffected; media queries ignore this.
  */
 html {
-  background: var(--haze);
+  background: #4650b8;
   font-size: max(clamp(87.5%, 2.35svh, 100%), min(2.6vw, 175%));
   @variant wide { font-size: clamp(100%, min(1.1111vw, 1.9753vh), 225%); }
   @variant low { font-size: clamp(75%, 3.6svh, 100%); }
@@ -98,15 +90,27 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+:root[data-lights="on"] { background: #e4e9fb; }
+
+/*
+ * The light switch fades the colours, but only of text that shows. On the root the same transition
+ * would restyle the whole page in every frame, hidden panels included.
+ */
+header, #top, #contact, .wave[data-on="true"] {
+  color: var(--ink);
+  transition: var(--relight);
+}
+
 /* The sky. The 3D board stands in front of it, and big headlines stand in between. */
-body::before {
-  content: "";
+.sky {
   position: fixed;
   inset: 0 0 auto;
   height: 100lvh;
   z-index: -2;
-  background: linear-gradient(var(--sky), var(--haze) max(var(--horizon), 6%));
+  background: linear-gradient(var(--sky), var(--haze) var(--horizon));
 }
+/* The stage paints it frame by frame. Without the stage it changes once per section and has to ease over by itself. */
+[data-stage="flat"] .sky { transition: --sky 0.7s ease, --haze 0.7s ease; }
 
 .stage-canvas {
   position: fixed;
@@ -332,29 +336,29 @@ body::before {
 /* ---------- text that travels with the wave ---------- */
 
 /*
- * Letters and lines come up like pins when the wave from the big key reaches them. Each one gets its
+ * Words and lines come up like pins when the wave from the big key reaches them. Each one gets its
  * own delay (--d) from its distance to the key. Only opacity and transforms move, so the text keeps
  * its pace even when the 3D is busy.
  */
 [data-stage="live"] .wave .rise {
   display: inline-block;
   transform-origin: 50% 90%;
-  transition: opacity 0.16s ease var(--d, 0ms), transform 0.7s cubic-bezier(0.2, 1.7, 0.4, 1) var(--d, 0ms);
+  transition: opacity 0.16s ease var(--d, 0ms), transform 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) var(--d, 0ms);
 }
 [data-stage="live"] .wave[data-on="false"] .rise {
   opacity: 0;
-  transform: translateY(0.3em) scale(1.12, 0.1);
+  transform: translateY(0.3em) scale(1.03, 0.1);
   transition: opacity 0.12s ease var(--d, 0ms), transform 0.2s ease-in var(--d, 0ms);
 }
 [data-stage="live"] .wave .bit {
-  transition: opacity 0.35s ease var(--d, 0ms), transform 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) var(--d, 0ms);
+  transition: opacity 0.3s ease var(--d, 0ms), transform 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) var(--d, 0ms);
 }
 [data-stage="live"] .wave[data-on="false"] .bit {
   opacity: 0;
   transform: translateY(1.1rem);
   transition: opacity 0.16s ease var(--d, 0ms), transform 0s linear 0.5s;
 }
-[data-stage="flat"] .wave { transition: opacity 0.35s ease; }
+[data-stage="flat"] .wave { transition: opacity 0.35s ease, var(--relight); }
 :is([data-stage="flat"], [data-stage="pending"]) .wave[data-on="false"] { opacity: 0; }
 .wave { pointer-events: auto; }
 .wave[data-on="false"] { pointer-events: none; }
@@ -386,7 +390,7 @@ body::before {
 
 /* On paper there is no stage: every section in full, one after the other. The page's noscript styles do the same. */
 @media print {
-  .stage-canvas, .the-key, header, .frame, body::before { display: none !important; }
+  .stage-canvas, .the-key, header, .frame, .sky { display: none !important; }
   .pinned, .panel, section { height: auto !important; margin: 0 !important; }
   .panel, .text { position: static !important; overflow: visible; }
   .text { width: auto !important; transform: none !important; padding: 1.5rem 0; }

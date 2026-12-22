@@ -29,14 +29,28 @@ export default function KeyButton({ ref }: { ref: Ref<KeyPlace> }) {
   const lights = useStage((s) => s.lights);
   const mode = useStage((s) => s.mode);
 
+  const last = useRef({ el: null as HTMLElement | null, x: 0, y: 0, size: 0, shown: false });
+
   useImperativeHandle(ref, () => ({
+    // called on every frame, so it only writes when the key has really moved
     place({ x, y, size, shown }) {
-      const s = el.current?.style;
-      if (!s) return;
-      s.visibility = shown ? "visible" : "hidden";
-      if (!shown) return;
-      s.width = s.height = `${size.toFixed(1)}px`;
-      s.transform = `translate3d(${(x - size / 2).toFixed(1)}px, ${(y - size / 2).toFixed(1)}px, 0)`;
+      const node = el.current;
+      const was = last.current;
+      if (!node) return;
+      const fresh = was.el !== node;
+      if (fresh || shown !== was.shown) node.style.visibility = shown ? "visible" : "hidden";
+      if (shown && (fresh || Math.abs(size - was.size) > 2)) {
+        node.style.width = node.style.height = `${Math.round(size)}px`;
+        was.size = size;
+        was.x = NaN;
+      }
+      if (shown && !(Math.abs(x - was.x) < 1 && Math.abs(y - was.y) < 1)) {
+        node.style.transform = `translate(${Math.round(x - was.size / 2)}px, ${Math.round(y - was.size / 2)}px)`;
+        was.x = x;
+        was.y = y;
+      }
+      was.el = node;
+      was.shown = shown;
     },
   }));
 

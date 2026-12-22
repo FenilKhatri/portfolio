@@ -12,13 +12,11 @@ export type Formation = {
   /** which picture the pins show inside `rect` (1 to 4), 0 for none */
   slot: number;
   rect?: Rect;
-  /** how much the pins breathe */
-  swell: number;
-  /** how many idle signals run through the streets */
+  /** how many signals wander through the streets while the scene is fresh */
   traffic: number;
 };
 
-type Front = { to: Formation; x: number; z: number; speed: number; age: number; passed: Uint8Array };
+type Front = { to: Formation; x: number; z: number; speed: number; reached: number };
 type Ripple = { x: number; z: number; age: number; amp: number; speed: number; band: number; reach: number; light: number };
 
 /** A point of light that runs between the pins. */
@@ -35,76 +33,86 @@ export type Signal = {
 };
 
 const TRAIL = 1.7; // how fast a trail fades, per second
+const DARK = 0.012; // light nobody can see any more
 const RELAX = 3.2; // how fast resting light follows a new formation
 
 /**
  * The physics of the board. Every pin is a damped spring that chases the current formation.
  * A formation arrives as a wave front from wherever the big key lands; ripples and signals ride on top.
+ * Only pins that have something to do are worked on, so a board at rest costs nothing.
  * Pure number crunching with no WebGL, so it can be tested on its own.
  */
 export class Board {
   readonly grid: Grid;
-  /** settled spring state */
-  readonly height: Float32Array;
-  readonly velocity: Float32Array;
-  readonly target: Float32Array;
-  /** what is drawn: springs plus ripples, swell and the pointer's dent */
+  /** what is drawn: springs plus ripples and the pointer's dent */
   readonly drawn: Float32Array;
-  readonly restLight: Float32Array;
-  readonly restTarget: Float32Array;
+  /** per pin for the graphics chip: r light (square root of a quarter), g how much a picture shows, b which one */
+  readonly info: Uint8Array;
+  /** per pin for the graphics chip: r, g, b, amount */
+  readonly tint: Uint8Array;
+  /** set by step(): whether anything above changed */
+  changed = true;
+  tintChanged = true;
   readonly trail: Float32Array;
-  readonly shown: Uint8Array;
-  readonly wanted: Uint8Array;
-  readonly show: Float32Array;
-  readonly tint: Float32Array;
-  readonly tintTarget: Float32Array;
-  /** 0 to 1: how much sky a pin sees */
-  readonly open: Float32Array;
-  readonly haze: Float32Array;
   signals: Signal[] = [];
-  /** no idle signals and no swell: for visitors who asked for less motion */
-  quiet = false;
+  /** share of a formation's idle signals to let loose, 0 to 1 */
+  traffic = 1;
   pointer = { x: 0, z: 0, amount: 0, wanted: 0 };
-  private tintMoving = true;
-  private tintDirty = true;
 
-  private readonly block = { x: 0, z: 0, half: 0, bottom: 100 };
-  private fronts: Front[] = [];
-  private ripples: Ripple[] = [];
-  private current: Formation | null = null;
+  /** settled spring state */
+  private readonly height: Float32Array;
+  private readonly velocity: Float32Array;
+  private readonly target: Float32Array;
+  private readonly restLight: Float32Array;
+  private readonly restTarget: Float32Array;
+  private readonly shown: Uint8Array;
+  private readonly wanted: Uint8Array;
+  private readonly show: Float32Array;
+  private readonly tintNow: Float32Array;
+  private readonly tintTarget: Uint8Array;
   private readonly stiff: Float32Array;
+  private readonly damp: Float32Array;
   private readonly xs: Float32Array;
   private readonly zs: Float32Array;
-  private readonly scratch: Float32Array;
-  private swell = 0;
-  private clock = 0;
+  /** offset from ripples and the pointer, gathered anew each step */
+  private readonly off: Float32Array;
+  /** 1 while a pin has something to do */
+  private readonly awake: Uint8Array;
+  private busy = 1;
+  private readonly block = { x: 0, z: 0, half: 0, bottom: 100 };
+  private front: Front | null = null;
+  private ripples: Ripple[] = [];
+  private current: Formation | null = null;
   private seed = 1;
 
   constructor(grid: Grid) {
     const n = grid.count;
     this.grid = grid;
+    this.drawn = new Float32Array(n);
+    this.info = new Uint8Array(n * 4);
+    this.tint = new Uint8Array(n * 4);
+    this.trail = new Float32Array(n);
     this.height = new Float32Array(n);
     this.velocity = new Float32Array(n);
     this.target = new Float32Array(n);
-    this.drawn = new Float32Array(n);
     this.restLight = new Float32Array(n);
     this.restTarget = new Float32Array(n);
-    this.trail = new Float32Array(n);
     this.shown = new Uint8Array(n);
     this.wanted = new Uint8Array(n);
     this.show = new Float32Array(n);
-    this.tint = new Float32Array(n * 4);
-    this.tintTarget = new Float32Array(n * 4);
-    this.open = new Float32Array(n).fill(1);
-    this.haze = new Float32Array(n);
-    this.scratch = new Float32Array(n);
+    this.tintNow = new Float32Array(n * 4);
+    this.tintTarget = new Uint8Array(n * 4);
+    this.off = new Float32Array(n);
+    this.awake = new Uint8Array(n).fill(1);
     this.stiff = new Float32Array(n);
+    this.damp = new Float32Array(n);
     this.xs = new Float32Array(n);
     this.zs = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       this.xs[i] = cellX(grid, i);
       this.zs[i] = cellZ(grid, i);
       this.stiff[i] = 105 + 55 * hash2(i, 7);
+      this.damp[i] = 1.18 * Math.sqrt(this.stiff[i]);
     }
   }
 
@@ -112,11 +120,16 @@ export class Board {
     return this.current;
   }
 
+  /** Nothing moves, glows down or is on its way: the picture will not change until something new happens. */
+  get resting() {
+    return this.busy === 0 && !this.front && !this.ripples.length && !this.signals.length && this.pointer.amount < 0.004 && this.pointer.wanted < 0.004;
+  }
+
   /** Sends a new formation out from a point. With `instant`, the board simply is the new shape. */
   form(to: Formation, x: number, z: number, opts: { speed?: number; instant?: boolean } = {}) {
     this.current = to;
     if (opts.instant) {
-      this.fronts = [];
+      this.front = null;
       for (let i = 0; i < this.grid.count; i++) {
         this.adopt(to, i);
         this.height[i] = this.target[i];
@@ -125,24 +138,26 @@ export class Board {
         this.shown[i] = this.wanted[i];
         this.show[i] = this.wanted[i] ? 1 : 0;
       }
+      this.tintNow.set(this.tintTarget);
       this.tint.set(this.tintTarget);
-      this.tintMoving = true;
+      this.tintChanged = true;
       return;
     }
-    // a newer front overtakes older ones; what they haven't reached yet no longer matters
-    this.fronts = [{ to, x, z, speed: opts.speed ?? 58, age: 0, passed: new Uint8Array(this.grid.count) }];
+    // a newer front overtakes an older one; what that hasn't reached yet no longer matters
+    this.front = { to, x, z, speed: opts.speed ?? 78, reached: -1 };
   }
 
   private adopt(to: Formation, i: number) {
+    this.awake[i] = 1;
     this.target[i] = to.height[i];
     this.restTarget[i] = to.light[i];
     this.wanted[i] = to.slot && to.rect && this.inside(to.rect, i) ? to.slot : 0;
     const t = i * 4;
     if (to.tint) {
-      this.tintTarget[t] = to.tint[t] / 255;
-      this.tintTarget[t + 1] = to.tint[t + 1] / 255;
-      this.tintTarget[t + 2] = to.tint[t + 2] / 255;
-      this.tintTarget[t + 3] = to.tint[t + 3] / 255;
+      this.tintTarget[t] = to.tint[t];
+      this.tintTarget[t + 1] = to.tint[t + 1];
+      this.tintTarget[t + 2] = to.tint[t + 2];
+      this.tintTarget[t + 3] = to.tint[t + 3];
     } else {
       this.tintTarget[t + 3] = 0;
     }
@@ -152,15 +167,40 @@ export class Board {
     return this.xs[i] > x && this.xs[i] < x + w && this.zs[i] > z && this.zs[i] < z + d;
   }
 
+  /** Visits the pins whose distance from a point is more than `inner` and at most `outer`. */
+  private ring(x: number, z: number, inner: number, outer: number, visit: (i: number, distance: number) => void) {
+    const { cols, rows, pitch, left, far } = this.grid;
+    const first = Math.max(0, Math.ceil((z - outer - far) / pitch - 0.5));
+    const last = Math.min(rows - 1, Math.floor((z + outer - far) / pitch - 0.5));
+    for (let r = first; r <= last; r++) {
+      const dz = far + (r + 0.5) * pitch - z;
+      const wide = Math.sqrt(Math.max(0, outer * outer - dz * dz));
+      const from = Math.max(0, Math.ceil((x - wide - left) / pitch - 0.5));
+      const to = Math.min(cols - 1, Math.floor((x + wide - left) / pitch - 0.5));
+      // columns of the hole in the middle
+      const hole = inner > 0 && Math.abs(dz) < inner ? Math.sqrt(inner * inner - dz * dz) : -1;
+      const skipFrom = hole < 0 ? cols : Math.ceil((x - hole - left) / pitch - 0.5);
+      const skipTo = hole < 0 ? -1 : Math.floor((x + hole - left) / pitch - 0.5);
+      for (let c = from; c <= to; c++) {
+        if (c === Math.max(skipFrom, from) && skipTo >= c) {
+          c = skipTo;
+          continue;
+        }
+        const dx = left + (c + 0.5) * pitch - x;
+        visit(r * cols + c, Math.sqrt(dx * dx + dz * dz));
+      }
+    }
+  }
+
   /** A ring that runs outward: up, then down, then gone. */
   ripple(x: number, z: number, opts: { amp?: number; speed?: number; band?: number; reach?: number; light?: number } = {}) {
-    if (this.ripples.length > 5) this.ripples.shift();
-    this.ripples.push({ x, z, age: 0, amp: 2.2, speed: 58, band: 13, reach: 46, light: 0.9, ...opts });
+    if (this.ripples.length > 3) this.ripples.shift();
+    this.ripples.push({ x, z, age: 0, amp: 2.2, speed: 72, band: 14, reach: 42, light: 0.9, ...opts });
   }
 
   /** Lets go of a point of light. With a path it follows the corners; without one it wanders. */
   signal(s: Partial<Signal> & { x: number; z: number }) {
-    if (this.signals.length > 90) return;
+    if (this.signals.length > 60) return;
     this.signals.push({ path: null, dx: 1, dz: 0, speed: 34, strength: 1, life: 4, ...s });
   }
 
@@ -174,7 +214,12 @@ export class Board {
 
   /** Lights up a patch, e.g. a plinth a signal has reached. */
   flare(rect: Rect, amount: number) {
-    for (let i = 0; i < this.grid.count; i++) if (this.inside(rect, i)) this.trail[i] = Math.max(this.trail[i], amount);
+    for (let i = 0; i < this.grid.count; i++) if (this.inside(rect, i)) this.glow(i, amount);
+  }
+
+  private glow(i: number, amount: number) {
+    if (amount > this.trail[i]) this.trail[i] = amount;
+    this.awake[i] = 1;
   }
 
   private random() {
@@ -183,25 +228,29 @@ export class Board {
   }
 
   private runSignals(dt: number) {
-    const { grid, trail, wanted } = this;
-    const idle = this.signals.filter((s) => !s.path).length;
-    const room = this.quiet ? 0 : (this.current?.traffic ?? 0);
-    if (idle < room && this.random() < dt * room * 0.9) {
-      const along = this.random() < 0.5;
-      const dir = this.random() < 0.5 ? 1 : -1;
-      const w = grid.cols * grid.pitch;
-      const d = grid.rows * grid.pitch;
-      this.signal({
-        x: grid.left + this.random() * w,
-        z: grid.far + this.random() * d,
-        dx: along ? dir : 0,
-        dz: along ? 0 : dir,
-        speed: 16 + this.random() * 20,
-        strength: 0.55 + this.random() * 0.45,
-        life: 1.6 + this.random() * 2.6,
-      });
+    const { grid, wanted } = this;
+    const room = (this.current?.traffic ?? 0) * this.traffic;
+    if (room > 0.5) {
+      let idle = 0;
+      for (const s of this.signals) if (!s.path) idle++;
+      if (idle < room && this.random() < dt * room * 0.9) {
+        const along = this.random() < 0.5;
+        const dir = this.random() < 0.5 ? 1 : -1;
+        this.signal({
+          x: grid.left + this.random() * grid.cols * grid.pitch,
+          z: grid.far + this.random() * grid.rows * grid.pitch,
+          dx: along ? dir : 0,
+          dz: along ? 0 : dir,
+          speed: 16 + this.random() * 20,
+          strength: 0.55 + this.random() * 0.45,
+          life: 1.4 + this.random() * 1.8,
+        });
+      }
     }
+    if (!this.signals.length) return;
     for (const s of this.signals) {
+      // called in: wanderers go out where they are, those on an errand finish it
+      if (!this.traffic && !s.path) s.life = Math.min(s.life, 0.4);
       s.life -= dt;
       let left = s.speed * dt;
       while (left > 0) {
@@ -235,74 +284,127 @@ export class Board {
           }
         }
         const i = cellAt(grid, s.x, s.z);
-        if (i >= 0 && !(wanted[i] && !s.path)) trail[i] = Math.max(trail[i], s.strength * Math.min(1, s.life * 2.5));
+        if (i >= 0 && !(wanted[i] && !s.path)) this.glow(i, s.strength * Math.min(1, s.life * 2.5));
       }
     }
     this.signals = this.signals.filter((s) => s.life > 0);
   }
 
-  step(dt: number) {
-    const { grid, height, velocity, target, drawn, restLight, restTarget, trail, shown, wanted, show, xs, zs, stiff } = this;
-    const n = grid.count;
-    this.clock += dt;
-    this.runSignals(dt);
+  /** The formation reaches the pins its front has passed since the last step. */
+  private runFront(dt: number) {
+    const f = this.front;
+    if (!f) return;
+    const { target, shown, wanted, velocity, grid } = this;
+    const to = Math.max(f.reached, 0) + f.speed * dt;
+    this.ring(f.x, f.z, f.reached, to, (i) => {
+      const from = target[i];
+      this.adopt(f.to, i);
+      const change = Math.abs(target[i] - from);
+      // pins duck before they move, so pictures swap out of sight
+      if (change > 0.4 || shown[i] !== wanted[i]) velocity[i] -= Math.min(6 + change * 2.2, 26);
+      this.glow(i, Math.min(0.1 + change * 0.075, 0.7));
+    });
+    f.reached = to;
+    const farthest = Math.hypot(Math.abs(f.x) - grid.left, Math.abs(f.z) - grid.far);
+    if (to <= farthest) return;
+    this.front = null;
+    // a pin exactly on the edge between two steps can be missed by a rounding error
+    for (let i = 0; i < grid.count; i++) if (target[i] !== f.to.height[i]) this.adopt(f.to, i);
+  }
 
-    // --- fronts hand their formation to the pins they pass
-    for (const f of this.fronts) {
-      f.age += dt;
-      const r = f.age * f.speed;
-      const r2 = r * r;
-      let remaining = false;
-      for (let i = 0; i < n; i++) {
-        if (f.passed[i]) continue;
-        const dx = xs[i] - f.x;
-        const dz = zs[i] - f.z;
-        if (dx * dx + dz * dz > r2) {
-          remaining = true;
-          continue;
-        }
-        f.passed[i] = 1;
-        const from = target[i];
-        this.adopt(f.to, i);
-        const change = Math.abs(this.target[i] - from);
-        // pins duck before they move, so pictures swap out of sight
-        if (change > 0.4 || shown[i] !== wanted[i]) velocity[i] -= Math.min(6 + change * 2.2, 26);
-        trail[i] = Math.max(trail[i], Math.min(0.1 + change * 0.075, 0.7));
-      }
-      if (!remaining) f.age = -1;
+  private runRipples(dt: number) {
+    if (!this.ripples.length) return;
+    const { off, shown } = this;
+    for (const r of this.ripples) {
+      r.age += dt;
+      const edge = r.age * r.speed;
+      this.ring(r.x, r.z, edge - r.band, edge, (i, d) => {
+        const phase = (edge - d) / r.band;
+        const fall = Math.exp(-d / r.reach) * (1 - phase);
+        const wave = Math.sin(phase * Math.PI * 2);
+        off[i] += r.amp * fall * wave * (shown[i] ? 0.45 : 1);
+        this.glow(i, wave > 0 ? r.light * fall * wave : 0);
+      });
     }
-    if (this.fronts.length) {
-      this.tintMoving = true;
-      this.fronts = this.fronts.filter((f) => f.age >= 0);
-    }
+    this.ripples = this.ripples.filter((r) => r.age * r.speed - r.band < r.reach * 2.4);
+  }
 
-    this.ripples = this.ripples.filter((r) => ((r.age += dt), r.age * r.speed - r.band < r.reach * 3.2));
-
-    const swellTo = this.quiet ? 0 : (this.current?.swell ?? 0);
-    this.swell += (swellTo - this.swell) * (1 - Math.exp(-dt * 1.5));
-    const b = this.block;
+  private runPointer(dt: number) {
     const p = this.pointer;
+    if (p.amount < 0.004 && p.wanted < 0.004) return;
     p.amount += (p.wanted - p.amount) * (1 - Math.exp(-dt * 9));
-    p.wanted *= Math.exp(-dt * 1.1);
+    p.wanted *= Math.exp(-dt * 1.6);
+    if (p.amount < 0.004) return;
+    const { off, shown } = this;
+    this.ring(p.x, p.z, -1, 6.4, (i, d) => {
+      const g = Math.exp(-(d * d) / 9.5);
+      off[i] -= p.amount * g * (shown[i] ? 0.9 : 1.5);
+      this.glow(i, p.amount * g * 0.85);
+    });
+  }
 
+  /** Pins the key is standing on. */
+  private runBlock() {
+    const b = this.block;
+    const { grid, height, awake } = this;
+    const c0 = Math.max(0, Math.ceil((b.x - b.half - grid.left) / grid.pitch - 0.5));
+    const c1 = Math.min(grid.cols - 1, Math.floor((b.x + b.half - grid.left) / grid.pitch - 0.5));
+    const r0 = Math.max(0, Math.ceil((b.z - b.half - grid.far) / grid.pitch - 0.5));
+    const r1 = Math.min(grid.rows - 1, Math.floor((b.z + b.half - grid.far) / grid.pitch - 0.5));
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        const i = r * grid.cols + c;
+        if (height[i] > b.bottom - 0.01) awake[i] = 1;
+      }
+    }
+  }
+
+  step(dt: number) {
+    const { height, velocity, target, drawn, info, restLight, restTarget, trail, shown, wanted, show, xs, zs, stiff, damp, off, awake, tint, tintNow, tintTarget } = this;
+    this.runSignals(dt);
+    this.runFront(dt);
+    this.runRipples(dt);
+    this.runPointer(dt);
+    this.runBlock();
+
+    const b = this.block;
     const fadeTrail = Math.exp(-dt * TRAIL);
     const relax = 1 - Math.exp(-dt * RELAX);
+    const recolour = 1 - Math.exp(-dt * 7);
     const outRate = dt * 10;
     const inRate = dt * 4.5;
-    const t = this.clock;
+    let busy = 0;
+    let worked = false;
+    let tinted = false;
 
-    for (let i = 0; i < n; i++) {
-      // spring, split in two half steps to stay stable on slow frames
-      const k = stiff[i];
-      const c = 1.18 * Math.sqrt(k);
-      const h2 = dt * 0.5;
-      velocity[i] += (k * (target[i] - height[i]) - c * velocity[i]) * h2;
-      height[i] += velocity[i] * h2;
-      velocity[i] += (k * (target[i] - height[i]) - c * velocity[i]) * h2;
-      height[i] += velocity[i] * h2;
+    for (let i = 0, n = this.grid.count; i < n; i++) {
+      if (!awake[i]) continue;
+      worked = true;
+      let done = true;
 
-      restLight[i] += (restTarget[i] - restLight[i]) * relax;
-      trail[i] *= fadeTrail;
+      const gap = target[i] - height[i];
+      let v = velocity[i];
+      if (gap < 0.003 && gap > -0.003 && v < 0.03 && v > -0.03) {
+        height[i] = target[i];
+        velocity[i] = 0;
+      } else {
+        v += (stiff[i] * gap - damp[i] * v) * dt;
+        velocity[i] = v;
+        height[i] += v * dt;
+        done = false;
+      }
+
+      const rest = restTarget[i] - restLight[i];
+      if (rest > 0.004 || rest < -0.004) {
+        restLight[i] += rest * relax;
+        done = false;
+      } else restLight[i] = restTarget[i];
+      let light = trail[i];
+      if (light > 0) {
+        light = light < DARK ? 0 : light * fadeTrail;
+        trail[i] = light;
+        if (light > 0) done = false;
+      }
 
       if (shown[i] !== wanted[i]) {
         show[i] -= outRate;
@@ -310,39 +412,18 @@ export class Board {
           show[i] = 0;
           shown[i] = wanted[i];
         }
+        done = false;
       } else if (shown[i] && show[i] < 1) {
         show[i] = Math.min(1, show[i] + inRate);
+        done = false;
       }
 
-      let off = 0;
-      const x = xs[i];
-      const z = zs[i];
-      for (const r of this.ripples) {
-        const dx = x - r.x;
-        const dz = z - r.z;
-        const d2 = dx * dx + dz * dz;
-        const edge = r.age * r.speed;
-        if (d2 > edge * edge) continue;
-        const d = Math.sqrt(d2);
-        const phase = (edge - d) / r.band;
-        if (phase >= 1) continue;
-        const fall = Math.exp(-d / r.reach) * (1 - phase);
-        const wave = Math.sin(phase * Math.PI * 2);
-        off += r.amp * fall * wave * (shown[i] ? 0.45 : 1);
-        if (wave > 0) trail[i] = Math.max(trail[i], r.light * fall * wave);
+      let y = height[i] + off[i];
+      if (off[i] !== 0) {
+        off[i] = 0;
+        done = false;
       }
-      if (this.swell > 0.001 && !shown[i]) off += this.swell * Math.sin(x * 0.16 + t * 0.9) * Math.sin(z * 0.13 - t * 0.7);
-      if (p.amount > 0.004) {
-        const dx = x - p.x;
-        const dz = z - p.z;
-        const g = Math.exp(-(dx * dx + dz * dz) / 9.5);
-        if (g > 0.01) {
-          off -= p.amount * g * (shown[i] ? 0.9 : 1.5);
-          trail[i] = Math.max(trail[i], p.amount * g * 0.85);
-        }
-      }
-      let y = height[i] + off;
-      if (y > b.bottom && Math.abs(x - b.x) < b.half && Math.abs(z - b.z) < b.half) {
+      if (y > b.bottom && xs[i] > b.x - b.half && xs[i] < b.x + b.half && zs[i] > b.z - b.half && zs[i] < b.z + b.half) {
         y = b.bottom;
         if (height[i] > y) {
           height[i] = y;
@@ -350,73 +431,30 @@ export class Board {
         }
       }
       drawn[i] = y;
-    }
 
-    if (this.tintMoving) {
-      const { tint, tintTarget } = this;
-      let moving = this.fronts.length > 0;
-      const e = 1 - Math.exp(-dt * 7);
-      for (let i = 0; i < tint.length; i++) {
-        const d = tintTarget[i] - tint[i];
-        if (d > 0.004 || d < -0.004) {
-          tint[i] += d * e;
-          moving = true;
-        } else tint[i] = tintTarget[i];
-      }
-      this.tintMoving = moving;
-      this.tintDirty = true;
-    }
-    this.blur();
-  }
-
-  /** Openness (soft, large-scale shade) and haze (light spilling onto neighbours), from box blurs. */
-  private blur() {
-    const { grid, drawn, open, haze, trail, restLight, scratch } = this;
-    const radius = Math.max(1, Math.round(2.6 / grid.pitch));
-    box(drawn, scratch, open, grid.cols, grid.rows, radius);
-    for (let i = 0; i < grid.count; i++) {
-      const v = 1 - (open[i] - drawn[i]) * 0.34;
-      open[i] = v < 0 ? 0 : v > 1 ? 1 : v;
-      haze[i] = trail[i] + restLight[i];
-    }
-    box(haze, scratch, haze, grid.cols, grid.rows, radius);
-  }
-
-  /** Packs everything the shader needs: height, light, openness + haze, picture. Returns whether tints changed too. */
-  write(state: Float32Array, tint: Uint8Array): boolean {
-    const { grid, drawn, trail, restLight, open, haze, shown, show } = this;
-    for (let i = 0; i < grid.count; i++) {
       const o = i * 4;
-      state[o] = drawn[i];
-      state[o + 1] = trail[i] + restLight[i];
-      state[o + 2] = Math.floor(open[i] * 255) + Math.min(haze[i] * 0.5, 0.999);
-      state[o + 3] = shown[i] + show[i] * 0.999;
-    }
-    if (!this.tintDirty) return false;
-    for (let i = 0; i < tint.length; i++) tint[i] = this.tint[i] * 255;
-    this.tintDirty = false;
-    return true;
-  }
-}
+      const l = Math.sqrt((light + restLight[i]) * 0.25);
+      info[o] = l < 1 ? l * 255 + 0.5 : 255;
+      info[o + 1] = show[i] * 255 + 0.5;
+      info[o + 2] = shown[i];
 
-/** Box blur, two running sums; `to` may be the same array as `from`. */
-function box(from: Float32Array, scratch: Float32Array, to: Float32Array, cols: number, rows: number, r: number) {
-  const w = 1 / (2 * r + 1);
-  for (let y = 0; y < rows; y++) {
-    const o = y * cols;
-    let sum = 0;
-    for (let k = -r; k <= r; k++) sum += from[o + Math.min(Math.max(k, 0), cols - 1)];
-    for (let x = 0; x < cols; x++) {
-      scratch[o + x] = sum * w;
-      sum += from[o + Math.min(x + r + 1, cols - 1)] - from[o + Math.max(x - r, 0)];
+      for (let k = o; k < o + 4; k++) {
+        const d = tintTarget[k] - tintNow[k];
+        if (d === 0) continue;
+        if (d < 1 && d > -1) tintNow[k] = tintTarget[k];
+        else {
+          tintNow[k] += d * recolour;
+          done = false;
+        }
+        tint[k] = tintNow[k] + 0.5;
+        tinted = true;
+      }
+
+      if (done) awake[i] = 0;
+      else busy++;
     }
-  }
-  for (let x = 0; x < cols; x++) {
-    let sum = 0;
-    for (let k = -r; k <= r; k++) sum += scratch[Math.min(Math.max(k, 0), rows - 1) * cols + x];
-    for (let y = 0; y < rows; y++) {
-      to[y * cols + x] = sum * w;
-      sum += scratch[Math.min(y + r + 1, rows - 1) * cols + x] - scratch[Math.max(y - r, 0) * cols + x];
-    }
+    this.busy = busy;
+    if (worked) this.changed = true;
+    if (tinted) this.tintChanged = true;
   }
 }
