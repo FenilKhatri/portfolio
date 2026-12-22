@@ -101,6 +101,10 @@ export function under(line: number, make: (horizon: number) => Pose, skyline: (p
   return pose;
 }
 
+/** Close enough that nobody could tell the pictures apart. */
+export const samePose = (a: Pose, b: Pose) =>
+  Math.abs(a.tx - b.tx) + Math.abs(a.ty - b.ty) + Math.abs(a.tz - b.tz) + Math.abs(a.dist - b.dist) < 0.02 && Math.abs(a.az - b.az) + Math.abs(a.el - b.el) + Math.abs(a.fov - b.fov) + Math.abs(a.ox - b.ox) + Math.abs(a.oy - b.oy) < 0.0006;
+
 export function mixPose(a: Pose, b: Pose, t: number): Pose {
   return {
     tx: lerp(a.tx, b.tx, t),

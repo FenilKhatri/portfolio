@@ -11,7 +11,7 @@ import { clamp, fbm2, hash2, lerp, noise2, smoothstep } from "./noise.ts";
 export type Spot = { x: number; z: number };
 
 type Pin = { h: number; l: number; r: number; g: number; b: number; a: number };
-type Extra = { slot?: number; rect?: Rect; swell?: number; traffic?: number; seat?: Spot; seatY?: number; seatHalf?: number };
+type Extra = { slot?: number; rect?: Rect; traffic?: number; seat?: Spot; seatY?: number; seatHalf?: number };
 
 /** Half the width of the hollow the big key drops into. */
 const SOCKET = 5.3;
@@ -53,7 +53,7 @@ function build(grid: Grid, extra: Extra, shape: (x: number, z: number, pin: Pin)
       tint[i * 4 + 3] = pin.a * 255;
     }
   }
-  return { height, light, tint: tinted ? tint : undefined, slot: extra.slot ?? 0, rect: extra.rect, swell: extra.swell ?? 0.16, traffic: extra.traffic ?? 8 };
+  return { height, light, tint: tinted ? tint : undefined, slot: extra.slot ?? 0, rect: extra.rect, traffic: extra.traffic ?? 8 };
 }
 
 /** Pins sit in half steps with a little play, like something assembled by hand. */
@@ -68,7 +68,7 @@ const paint = (pin: Pin, r: number, g: number, b: number, a: number) => {
 
 /** Opening: hills on the horizon, a clearing around the key. */
 export function dusk(grid: Grid, seat: Spot): Formation {
-  return build(grid, { seat, swell: 0.2, traffic: 26 }, (x, z, pin) => {
+  return build(grid, { seat, traffic: 26 }, (x, z, pin) => {
     const d = Math.hypot(x - seat.x, z - seat.z);
     const back = smoothstep(26, -44, z);
     let h = (fbm2(x * 0.05 + 3.1, z * 0.055 + 7.7) - 0.4) * lerp(6, 24, back) * smoothstep(8, 30, d);
@@ -80,7 +80,7 @@ export function dusk(grid: Grid, seat: Spot): Formation {
 
 /** Long, quiet dunes. */
 export function dunes(grid: Grid, seat: Spot): Formation {
-  return build(grid, { seat, swell: 0.35, traffic: 16 }, (x, z, pin) => {
+  return build(grid, { seat, traffic: 16 }, (x, z, pin) => {
     const bend = fbm2(x * 0.03 + 5, z * 0.03 - 2, 3) * 7;
     const crest = Math.sin((x * 0.55 + z * 0.8) * 0.2 + bend);
     const d = Math.hypot(x - seat.x, z - seat.z);
@@ -100,7 +100,7 @@ export type Plinth = Rect;
 export function screen(grid: Grid, slot: number, seat: Spot, plinths: Plinth[] = []): Formation {
   const rect = screenRect(grid);
   const stands = plinths.map((p) => snapRect(grid, p));
-  return build(grid, { seat, slot, rect, swell: 0.12, traffic: 7 }, (x, z, pin) => {
+  return build(grid, { seat, slot, rect, traffic: 7 }, (x, z, pin) => {
     if (inRect(rect, x, z)) {
       pin.h = SCREEN_HEIGHT;
       return;
@@ -154,7 +154,7 @@ function relief(layer: number, x: number, u: number): number {
 }
 
 export function terraces(grid: Grid, seat: Spot, active: number): Formation {
-  return build(grid, { seat, swell: 0.05, traffic: 5 }, (x, z, pin) => {
+  return build(grid, { seat, traffic: 5 }, (x, z, pin) => {
     const { x: x0, w, front, deep, rise, count } = TERRACE;
     const u = front - z;
     const layer = Math.floor(u / deep);
@@ -183,7 +183,7 @@ export const portraitRect = (grid: Grid) => snapRect(grid, PORTRAIT);
 /** `depth(u, v)` is how far the person stands out of the wall at that point of the photo, 0 to 1. */
 export function portrait(grid: Grid, slot: number, seat: Spot, depth: (u: number, v: number) => number): Formation {
   const rect = portraitRect(grid);
-  return build(grid, { seat, slot, rect, swell: 0.12, traffic: 6 }, (x, z, pin) => {
+  return build(grid, { seat, slot, rect, traffic: 6 }, (x, z, pin) => {
     if (inRect(rect, x, z)) {
       pin.h = 2.4 + depth((x - rect[0]) / rect[2], (z - rect[1]) / rect[3]) * 4.6;
       return;
@@ -200,7 +200,7 @@ export function method(grid: Grid, seat: Spot, step: number): Formation {
   const calm = (x: number, z: number) => settle((noise2(x * 0.08, z * 0.08) - 0.5) * 1.2, x, z, 0.14);
   if (step === 0) {
     // model first: noise on the left settles into records on the right
-    return build(grid, { seat, swell: 0.05, traffic: 5 }, (x, z, pin) => {
+    return build(grid, { seat, traffic: 5 }, (x, z, pin) => {
       pin.h = calm(x, z);
       if (x < -34 || x > 40 || z < -30 || z > 8) return;
       const order = smoothstep(-16, 6, x);
@@ -219,7 +219,7 @@ export function method(grid: Grid, seat: Spot, step: number): Formation {
   }
   if (step === 1) {
     // thin slices: each one ready before the next, the front ones already lit
-    return build(grid, { seat, swell: 0.05, traffic: 4 }, (x, z, pin) => {
+    return build(grid, { seat, traffic: 4 }, (x, z, pin) => {
       pin.h = calm(x, z);
       const count = 9;
       const s = Math.floor((x + 33) / 8);
@@ -235,7 +235,7 @@ export function method(grid: Grid, seat: Spot, step: number): Formation {
   }
   if (step === 2) {
     // speed: long clean blades, nothing in the way
-    return build(grid, { seat, swell: 0.03, traffic: 6 }, (x, z, pin) => {
+    return build(grid, { seat, traffic: 6 }, (x, z, pin) => {
       pin.h = calm(x, z) * 0.4;
       const lane = Math.floor((z + 30) / 8);
       if (z < -30 || z >= 10) return;
@@ -250,7 +250,7 @@ export function method(grid: Grid, seat: Spot, step: number): Formation {
     });
   }
   // intent: everything holds still so one thing can move
-  return build(grid, { seat, swell: 0, traffic: 0 }, (x, z, pin) => {
+  return build(grid, { seat, traffic: 0 }, (x, z, pin) => {
     pin.h = 0;
     const d = Math.max(Math.abs(x - 4), Math.abs(z + 10));
     if (d < 4.2) {
@@ -269,7 +269,7 @@ export const stairSeat = (i: number): Spot & { y: number } => ({ x: STAIR.x + ST
 
 export function stairs(grid: Grid, active: number): Formation {
   const seat = stairSeat(active);
-  return build(grid, { seat, seatY: seat.y, swell: 0.05, traffic: 8 }, (x, z, pin) => {
+  return build(grid, { seat, seatY: seat.y, traffic: 8 }, (x, z, pin) => {
     const i = Math.floor((x - STAIR.x) / STAIR.w);
     const on = i >= 0 && i < STAIR.count && z > STAIR.far && z < STAIR.near;
     if (on) {
@@ -291,7 +291,7 @@ export function stairs(grid: Grid, active: number): Formation {
 /* ---------- contact: seats around a stage ---------- */
 
 export function arena(grid: Grid, seat: Spot): Formation {
-  return build(grid, { seat, swell: 0.08, traffic: 22 }, (x, z, pin) => {
+  return build(grid, { seat, traffic: 22 }, (x, z, pin) => {
     const d = Math.hypot((x - seat.x) * 0.82, z - seat.z);
     const row = Math.floor((d - 13) / 5);
     const behind = smoothstep(14, -16, z - seat.z);

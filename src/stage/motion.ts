@@ -37,6 +37,8 @@ export class KeyMotion {
   /** where the pointer is relative to the key, -1 to 1 */
   readonly attention = { x: 0, y: 0 };
   still = false;
+  /** how much it bobs while it floats: 1 while there is something going on, 0 at rest */
+  life = 1;
 
   private depthSpeed = 0;
   private held = false;
@@ -59,6 +61,21 @@ export class KeyMotion {
     return this.flight !== null;
   }
 
+  /** It will look the same from now on, until somebody does something. */
+  get resting() {
+    const near = (v: number, limit: number) => v < limit && v > -limit;
+    return (
+      !this.flight &&
+      this.life === 0 &&
+      near((this.held ? 1 : 0) - this.depth, 0.002) &&
+      near(this.depthSpeed, 0.02) &&
+      near(this.squash, 0.001) &&
+      near(this.squashSpeed, 0.02) &&
+      near(this.attention.x - this.lean.x, 0.004) &&
+      near(this.attention.y - this.lean.y, 0.004)
+    );
+  }
+
   goTo(seat: Seat, instant = false) {
     if (instant) {
       this.seat = seat;
@@ -75,14 +92,14 @@ export class KeyMotion {
     const axis = reach > 0.5 ? new Vector3().crossVectors(UP, travel.normalize()) : new Vector3(1, 0, 0);
     this.seat = seat;
     this.held = this.letGo = false;
-    this.flight = { t: 0, time: 0.62 + Math.min(reach, 95) * 0.0048, from, spin: this.rotation.clone(), axis, arc: 9 + reach * 0.2, flipped: false };
+    this.flight = { t: 0, time: 0.5 + Math.min(reach, 95) * 0.0032, from, spin: this.rotation.clone(), axis, arc: 9 + reach * 0.2, flipped: false };
   }
 
   /** Falls in from above: how the page opens. */
   drop(height: number) {
     this.position.set(this.seat.x, this.seat.floor + height, this.seat.z);
     this.rotation.identity();
-    this.flight = { t: 0, time: 0.78, from: this.position.clone(), spin: new Quaternion(), axis: new Vector3(1, 0, 0), arc: 0, flipped: false };
+    this.flight = { t: 0, time: 0.6, from: this.position.clone(), spin: new Quaternion(), axis: new Vector3(1, 0, 0), arc: 0, flipped: false };
   }
 
   /** Pushes the key in or lets it go. However short the press, the key always goes all the way down once. */
@@ -164,7 +181,7 @@ export class KeyMotion {
   private place() {
     const { seat } = this;
     const float = 1 - this.depth;
-    const idle = this.still ? 0 : clamp(float, 0, 1);
+    const idle = this.still ? 0 : clamp(float, 0, 1) * this.life;
     const bob = idle * 0.42 * Math.sin(this.clock * 1.45);
     this.position.set(seat.x, seat.floor + lerp(SUNK, seat.hover, float) + bob, seat.z);
     const sway = idle * 0.03;

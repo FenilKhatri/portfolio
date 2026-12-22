@@ -15,15 +15,13 @@ export const lightGLSL = /* glsl */ `
   uniform vec4 uQuiet;
   uniform vec2 uQuietSoft;
   uniform float uQuietAmount;
-  uniform vec2 uViewport;
 
   float dayAt(vec2 xz) {
     float inside = smoothstep(uDawn.z + 1.0, uDawn.z - 7.0, distance(xz, uDawn.xy));
     return mix(1.0 - uDawn.w, uDawn.w, inside);
   }
 
-  float quietAt(vec2 frag) {
-    vec2 ndc = frag / uViewport * 2.0 - 1.0;
+  float quietAt(vec2 ndc) {
     vec2 in0 = smoothstep(uQuiet.xy - uQuietSoft, uQuiet.xy, ndc);
     vec2 in1 = 1.0 - smoothstep(uQuiet.zw, uQuiet.zw + uQuietSoft, ndc);
     float text = in0.x * in0.y * in1.x * in1.y * uQuietAmount;
