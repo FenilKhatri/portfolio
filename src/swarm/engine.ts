@@ -7,7 +7,7 @@ import { clamp, placeAt, plan as planRoute } from "./route.ts";
 import type { Leg } from "./route.ts";
 import { backFragment, blurFragment, boxVertex, dotsFragment, dotsVertex, gatherFragment, hallFragment, photoFragment, screenFragment, sheetVertex, SPREAD, wordFragment } from "./shaders.ts";
 import { head, letter, path, portrait, random, ring, screen, stack } from "./shapes.ts";
-import type { Bitmap, Shape } from "./shapes.ts";
+import type { Bitmap, Drawing, Shape } from "./shapes.ts";
 
 /** A rectangle on the page, in px from its top left corner. */
 export type Box = { x: number; y: number; w: number; h: number };
@@ -50,7 +50,7 @@ export type Options = {
   /** what the dots know about the portrait, see scripts/portrait.py */
   map: Bitmap;
   /** the drawings on the plates of the stack, and the character at the end */
-  plates: Bitmap[];
+  plates: Drawing[];
   at: Bitmap;
   scroll: () => number;
   events: { onGone: () => void; onShow: () => void };
@@ -94,7 +94,6 @@ export class Engine {
 
   private frame = 0;
   private last = 0;
-  private skipped = false;
   private running = false;
   private lost = false;
   private idle = 0;
@@ -332,6 +331,7 @@ export class Engine {
     const { gl } = this;
     this.y = this.options.scroll();
     this.at = placeAt(this.legs, this.y);
+    if (this.options.still) this.at = Math.round(this.at);
     this.film = film ? { t: 0, shown: false, counted: 0, rate: 1 } : null;
     const pixel = new Uint8Array(4);
     let best = Infinity;
@@ -425,13 +425,11 @@ export class Engine {
     if (!this.running) return;
     const gap = this.last ? now - this.last : 1000 / 60;
     const calm = this.idle > 3;
-    // when only sparks move, every second frame is enough
-    if (calm && this.last && !this.skipped && gap < 24) {
-      this.skipped = true;
+    // when only sparks move, thirty pictures a second are enough
+    if (calm && this.last && gap < 30) {
       this.frame = requestAnimationFrame(this.tick);
       return;
     }
-    this.skipped = false;
     if (this.last && !calm) {
       this.pace.moved(gap);
       if (this.pace.hopeless) return this.options.events.onGone();
@@ -479,7 +477,8 @@ export class Engine {
     }
 
     const place = placeAt(this.legs, this.y);
-    if (still) this.at = place;
+    // without flights a shape is simply there, or the next one is
+    if (still) this.at = Math.round(place);
     else go(this as unknown as { at: number }, "at", place, 9, 0.0015);
 
     // the free dots go on for a while, and then settle down
@@ -664,7 +663,7 @@ export class Engine {
         gl.uniform3f(at[`uLight${side}`], ...RGB(s.light));
         const cover = (this.count * plan.unit * plan.unit) / (s.box.w * s.box.h);
         gl.uniform1f(at[`uShine${side}`], COVER[s.kind] ? clamp(Math.pow(COVER[s.kind] / cover, 0.65), 0.4, 1.4) : 1);
-        gl.uniform4f(at[`uMore${side}`], s.box.w / s.columns, s.kind === "head" ? 1 : 0, time * 0.16, this.lit.on > 0.02 && s.kind === "stack" ? this.lit.plate : -1);
+        gl.uniform4f(at[`uMore${side}`], s.box.w / s.columns, s.kind === "head" ? 1 : 0, Math.sin(time * 0.32) * 0.42 - 0.3, this.lit.on > 0.02 && s.kind === "stack" ? this.lit.plate : -1);
         bind(side === "A" ? 5 : 6, s.map);
       };
       dress("A", ia);

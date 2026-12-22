@@ -328,7 +328,7 @@ body {
   display: grid;
   gap: 0.7rem;
   /* on a phone it stands on his arms, and has to be easy to read there */
-  &::before { content: ""; position: absolute; inset: -1.6rem calc(-1 * var(--pad)) -1.6rem; z-index: -1; background: linear-gradient(transparent, rgb(7 8 15 / 0.62) 4.4rem); @variant wide { content: none; } }
+  &::before { content: ""; position: absolute; inset: -1.6rem calc(-1 * var(--pad)) -1.6rem; z-index: -1; background: linear-gradient(transparent, rgb(7 8 15 / 0.62) 4.4rem calc(100% - 7rem), transparent); @variant wide { content: none; } }
 }
 .hero-role { font-size: min(4rem, 13.4cqw); white-space: nowrap; span { color: var(--ember); } }
 .hero-index { display: none; }

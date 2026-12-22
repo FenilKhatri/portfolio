@@ -14,6 +14,9 @@ export type Shape = {
 /** A picture as the browser hands it over: four bytes per point. */
 export type Bitmap = { width: number; height: number; data: Uint8ClampedArray | Uint8Array };
 
+/** What stands on a plate: its outline, and the heights at which it is repeated, in thicknesses of the plate. The top one is the brightest. */
+export type Drawing = Bitmap & { floors: number[] };
+
 /** Always the same row of random numbers, so the page looks the same every time. */
 export function random(seed: number) {
   let s = seed % 2147483647 || 1;
@@ -205,7 +208,7 @@ export function screen(count: number, shape: number, down: boolean): Shape & { c
  * Here x and y are places on the plate from -1 to 1 and z is its thickness; the shader sets the
  * plates up. Dots on plate 4 are the beam that goes through all of them.
  */
-export function stack(count: number, drawings: Bitmap[], down: boolean): Shape {
+export function stack(count: number, drawings: Drawing[], down: boolean): Shape {
   const next = random(53);
   const dots = new Dots(count);
   const beam = Math.round(count * 0.05);
@@ -252,11 +255,18 @@ export function stack(count: number, drawings: Bitmap[], down: boolean): Shape {
         const [a, b] = [Math.abs(x * 2 - 1), Math.abs(y * 2 - 1)];
         const off = Math.hypot(Math.max(0, a - (1 - round)), Math.max(0, b - (1 - round)));
         if (off > round * 0.96 || a > 0.985 || b > 0.985) return 0;
-        return 0.1 + at(x, y, 0) * 1.4;
+        return 0.1 + at(x, y, 0) * (1 + drawing.floors.length * 0.4);
       },
       next,
       (x, y) => {
-        if (dots.left > until) dots.add(x * 2 - 1, y * 2 - 1, 1, { tone: 0.06 + at(x, y, 0) * 0.94, plate });
+        if (dots.left <= until) return;
+        const ink = at(x, y, 0);
+        const { floors } = drawing;
+        const [low, high] = [floors[0], floors[floors.length - 1]];
+        const s = next();
+        // on one of its floors, or somewhere on the walls between them
+        const z = ink < 0.5 ? 1 : floors.length < 2 || s < 0.42 ? high : s < 0.9 ? floors[Math.floor(next() * (floors.length - 1))] : low + next() * (high - low);
+        dots.add(x * 2 - 1, y * 2 - 1, z, { tone: ink < 0.5 ? 0.06 : z === high ? 1 : floors.includes(z) ? 0.9 : 0.4, plate });
       }
     );
     while (dots.left > until) dots.add(next() * 1.8 - 0.9, next() * 1.8 - 0.9, 1, { tone: 0.06, plate });

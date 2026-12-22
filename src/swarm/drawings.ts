@@ -1,4 +1,4 @@
-import type { Bitmap } from "./shapes.ts";
+import type { Bitmap, Drawing } from "./shapes.ts";
 
 /** What stands on the four plates of the stack, and the character at the end of the page. Drawn here in white on black, and then turned into dots. */
 
@@ -53,7 +53,7 @@ const gear = () =>
     g.stroke();
   });
 
-/** Databases: a drum, seen from above. The stack makes it stand up. */
+/** Databases: a drum, seen from above. Its floors make it stand up. */
 const drum = () =>
   draw((g) => {
     g.beginPath();
@@ -80,7 +80,17 @@ const branches = () =>
     g.stroke();
   });
 
-export const plates = () => [page(), gear(), drum(), branches()];
+export const plates = (): Drawing[] => [
+  { ...bare(page()), floors: [3] },
+  { ...bare(gear()), floors: [1, 3] },
+  { ...bare(drum()), floors: [1, 2.8, 4.6, 6.4] },
+  { ...bare(branches()), floors: [3] },
+];
+
+/** A picture from the browser keeps its values out of reach of a spread. */
+function bare({ width, height, data }: Bitmap): Bitmap {
+  return { width, height, data };
+}
 
 /** The sign that is in every address. */
 export function atSign(font: string): Bitmap {

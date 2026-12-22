@@ -147,6 +147,7 @@ export default function Swarm() {
 
     // which section is being read, and which plate of the stack
     const plates = [...document.querySelectorAll<HTMLElement>("[data-plate]")];
+    const meter = document.querySelector<HTMLElement>(".top-button");
     let hovered = -1;
     const follow = () => {
       engine?.stir();
@@ -156,7 +157,7 @@ export default function Swarm() {
       if (window.innerHeight + window.scrollY > root.scrollHeight - 4) here = "contact";
       store.set({ here });
       const all = root.scrollHeight - window.innerHeight;
-      root.style.setProperty("--read", all > 0 ? Math.min(window.scrollY / all, 1).toFixed(4) : "0");
+      meter?.style.setProperty("--read", all > 0 ? Math.min(window.scrollY / all, 1).toFixed(4) : "0");
       if (!lite) return;
       const middle = window.innerHeight * 0.5;
       hovered = plates.findIndex((p) => {

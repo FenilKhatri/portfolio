@@ -19,7 +19,7 @@ function disc(size = 200): Bitmap {
     }
   return { width: size, height: size, data };
 }
-const plate: Bitmap = { width: 40, height: 40, data: new Uint8Array(6400).fill(90) };
+const plate = { width: 40, height: 40, data: new Uint8Array(6400).fill(200), floors: [1, 4] };
 
 const shapes: Record<string, (down: boolean) => Shape> = {
   portrait: (down) => portrait(COUNT, disc(), down),
@@ -84,6 +84,7 @@ test("each plate of the stack has its share, and the upper ones come first", () 
   const dots = dotsOf(stack(COUNT, [plate, plate, plate, plate], true));
   const parts = [0, 1, 2, 3].map((p) => dots.filter((d) => d.plate === p).length);
   for (const p of parts) assert.ok(Math.abs(p - parts[0]) < 3 && p > COUNT * 0.2);
+  assert.ok(dots.some((d) => d.plate < 4 && d.z === 4) && dots.every((d) => d.plate === 4 || d.z <= 4));
   const middle = (p: number) => dots.reduce((sum, d, i) => (d.plate === p ? sum + i : sum), 0) / parts[p];
   assert.ok(middle(0) < middle(1) && middle(1) < middle(2) && middle(2) < middle(3));
 });

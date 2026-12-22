@@ -9,14 +9,14 @@ export const clamp = (v: number, low = 0, high = 1) => Math.min(high, Math.max(l
 /**
  * A shape is finished when all of it has just come onto the screen, or, if it is tall, when it has
  * come far enough to be looked at. The swarm sets off a little more than half a screen earlier, but
- * never before it has finished the shape before.
+ * never before it has finished the shape before. It leaves the first screen as soon as the page moves.
  */
 export function plan(stops: Stop[], screen: number, page: number): Leg[] {
   const end = Math.max(1, page - screen - 2);
   let before = 0;
-  return stops.slice(1).map(({ top, height }) => {
+  return stops.slice(1).map(({ top, height }, i) => {
     const to = clamp(Math.min(top + height - screen * 0.97, top - screen * 0.4), before + 2, Math.max(before + 2, end));
-    const from = Math.min(Math.max(to - screen * 0.62, before + screen * 0.05), to - 1);
+    const from = Math.min(Math.max(i ? to - screen * 0.62 : 0, before + screen * 0.05), to - 1);
     before = to;
     return { from, to };
   });

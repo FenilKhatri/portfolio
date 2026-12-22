@@ -24,6 +24,7 @@ test("the legs follow one another and never overlap", () => {
 test("the swarm waits on the first screen, and has arrived at the end of the page", () => {
   assert.equal(placeAt(legs, 0), 0);
   assert.equal(placeAt(legs, 20), 0);
+  assert.ok(placeAt(legs, SCREEN * 0.2) > 0);
   assert.equal(placeAt(legs, PAGE - SCREEN), stops.length - 1);
 });
 
