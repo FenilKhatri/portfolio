@@ -14,7 +14,7 @@ type Pin = { h: number; l: number; r: number; g: number; b: number; a: number };
 type Extra = { slot?: number; rect?: Rect; swell?: number; traffic?: number; seat?: Spot; seatY?: number; seatHalf?: number };
 
 /** Half the width of the hollow the big key drops into. */
-export const SOCKET = 5.3;
+const SOCKET = 5.3;
 const PIT = -2.7;
 
 function build(grid: Grid, extra: Extra, shape: (x: number, z: number, pin: Pin) => void): Formation {

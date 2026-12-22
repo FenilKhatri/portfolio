@@ -13,47 +13,72 @@ import type { KeyPlace } from "./KeyButton";
 
 type NavigatorExtras = Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
 
-/** Whether there is a graphics chip to draw with. Asked before loading any 3D code, so nobody downloads it for nothing. */
-function hasGraphics() {
+/** Asks for the graphics chip before loading any 3D code, so nobody downloads it for nothing. Null without one. */
+function graphics(): string | null {
   try {
     const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    return gl !== null;
+    if (!gl) return null;
+    let name = String(gl.getParameter(gl.RENDERER));
+    if (/webkit/i.test(name)) name = String(gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return name;
   } catch {
-    return false;
+    return null;
   }
 }
 
-/** How much 3D this device should get, or none. */
-function pickTier(): Tier | null {
+/** How much 3D this device should get, or none. The stage only ever turns quality down, so modest chips start lower. */
+function pickQuality(): { tier: Tier; level: number } | null {
   const nav = navigator as NavigatorExtras;
-  if (nav.connection?.saveData || !hasGraphics()) return null;
+  if (nav.connection?.saveData) return null;
+  const chip = graphics();
+  if (chip === null) return null;
   const small = window.matchMedia("(pointer: coarse)").matches || Math.min(window.innerWidth, window.innerHeight) < 600;
   const modest = (nav.hardwareConcurrency || 8) <= 4 || (nav.deviceMemory ?? 8) <= 4;
-  return small || modest ? "lite" : "high";
+  return { tier: small || modest ? "lite" : "high", level: /intel|mali-[gt][5-7]\d\b|adreno \(tm\) [3-5]/i.test(chip) ? 1 : 0 };
 }
 
 const share = (r: DOMRect, left: number, top: number, w: number, h: number): Box => ({ x: (r.left - left) / w, y: (r.top - top) / h, w: r.width / w, h: r.height / h });
 
+/** The canvas fills the screen as it is without the browser's bars, so positions on it are shares of its own size. */
+const canvasSize = () => {
+  const c = document.querySelector(".stage-canvas");
+  return { width: c?.clientWidth || window.innerWidth, height: c?.clientHeight || window.innerHeight };
+};
+
+/** A point on screen in clip space. */
+const toClip = (x: number, y: number) => {
+  const { width, height } = canvasSize();
+  return { x: (x / width) * 2 - 1, y: 1 - (y / height) * 2 };
+};
+
 /** Reads from the page where every stop, frame and text block is. CSS decides the layout; the camera follows it. */
 function measure(): Layout {
-  const width = document.documentElement.clientWidth;
-  const height = window.innerHeight;
-  const max = document.documentElement.scrollHeight - height;
+  const { width, height } = canvasSize();
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  // one screen as CSS counts it (100svh): the opening section is exactly that tall
+  const screen = document.querySelector('[data-stop="top"]')?.getBoundingClientRect().height ?? height;
   const marks: Layout["marks"] = [];
   document.querySelectorAll<HTMLElement>("[data-stop]").forEach((el) => {
     const r = el.getBoundingClientRect();
     const id = el.dataset.stop as StopId;
-    const at = id === "top" ? 0 : id === "contact" ? max : r.top + window.scrollY + r.height / 2 - height / 2;
+    const at = id === "top" ? 0 : id === "contact" ? max : r.top + window.scrollY + r.height / 2 - screen / 2;
     marks.push({ id, at: Math.min(Math.max(at, 0), max) });
   });
   marks.sort((a, b) => a.at - b.at);
 
+  // Where a panel's top is when its stop is reached. Most stick to the top of the screen; the last one
+  // stands on the bottom, which is lower once a phone's bars have slid away.
+  const topOf = (panel: HTMLElement) => {
+    const r = panel.getBoundingClientRect();
+    return panel.dataset.panel === "contact" ? r.bottom - height : r.top;
+  };
   const frames: Layout["frames"] = {};
   const texts: Layout["texts"] = {};
   document.querySelectorAll<HTMLElement>("[data-panel]").forEach((panel) => {
     const p = panel.getBoundingClientRect();
-    const place = (el: HTMLElement) => share(el.getBoundingClientRect(), p.left, p.top, width, height);
+    const top = topOf(panel);
+    const place = (el: HTMLElement) => share(el.getBoundingClientRect(), p.left, top, width, height);
     const ids = (panel.dataset.panel ?? "").split(" ") as StopId[];
     const frame = panel.querySelector<HTMLElement>("[data-frame]");
     for (const id of ids) {
@@ -66,7 +91,7 @@ function measure(): Layout {
     const panel = document.querySelector<HTMLElement>(`[data-panel="${id}"]`);
     const line = panel?.querySelector<HTMLElement>("[data-horizon]");
     if (!panel || !line) return fallback;
-    return (line.getBoundingClientRect().bottom - panel.getBoundingClientRect().top) / height;
+    return (line.getBoundingClientRect().bottom - topOf(panel)) / height;
   };
   return { width, height, marks, frames, texts, horizon: { top: horizon("top", 0.5), contact: horizon("contact", 0.5) } };
 }
@@ -133,16 +158,15 @@ export default function StageHost() {
     const watch = new ResizeObserver(() => relayout());
     watch.observe(document.body);
 
-    const clip = (e: PointerEvent | MouseEvent) => ({ x: (e.clientX / window.innerWidth) * 2 - 1, y: 1 - (e.clientY / window.innerHeight) * 2 });
     const onMove = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
-      const p = clip(e);
+      const p = toClip(e.clientX, e.clientY);
       stage?.point(p.x, p.y);
     };
     const onClick = (e: MouseEvent) => {
       if ((e.target as Element).closest("a, button, input, [role=button]")) return;
       if (window.getSelection()?.toString()) return;
-      const p = clip(e);
+      const p = toClip(e.clientX, e.clientY);
       stage?.poke(p.x, p.y);
     };
     const onHide = () => (document.hidden ? stage?.pause() : stage?.resume());
@@ -152,9 +176,10 @@ export default function StageHost() {
     window.addEventListener("click", onClick);
     document.addEventListener("visibilitychange", onHide);
 
-    const tier = pickTier();
+    const quality = pickQuality();
     const load = async () => {
-      if (!tier) return flat();
+      if (!quality) return flat();
+      const { tier, level } = quality;
       try {
         const [{ Stage }] = await Promise.all([import("@/stage/stage"), document.fonts.ready]);
         if (gone) return;
@@ -162,6 +187,7 @@ export default function StageHost() {
         stage = new Stage({
           canvas: el,
           tier,
+          level,
           still,
           font: getComputedStyle(root).getPropertyValue("--font-key").trim() || "sans-serif",
           pictures: {
@@ -183,6 +209,11 @@ export default function StageHost() {
               root.style.setProperty("--haze", haze);
               root.style.setProperty("--horizon", `${horizon}%`);
             },
+            onGone: () => {
+              stage?.dispose();
+              stage = null;
+              flat();
+            },
           },
         });
         stage.layout(measure());
@@ -191,7 +222,7 @@ export default function StageHost() {
           release: () => stage?.release(),
           tap: () => stage?.tap(),
           attend: (x, y) => stage?.attend(x, y),
-          lights: (on, from) => stage?.lights(on, from && { x: (from.x / window.innerWidth) * 2 - 1, y: 1 - (from.y / window.innerHeight) * 2 }),
+          lights: (on, from) => stage?.lights(on, from && toClip(from.x, from.y)),
         });
         await stage.start(window.scrollY);
         if (gone) return;

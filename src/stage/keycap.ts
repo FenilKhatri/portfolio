@@ -11,7 +11,7 @@ function squircle(a: number, n: number): [number, number] {
 }
 
 /** Height of the cap for a half size of 1. */
-export const CAP_HEIGHT = 0.74;
+const CAP_HEIGHT = 0.74;
 
 type Ring = [half: number, y: number, power: number];
 
@@ -19,7 +19,7 @@ type Ring = [half: number, y: number, power: number];
  * The key: a tapered, dished cap lofted from rounded squares. Centred on the origin, half size 1.
  * It is hollow with a stem underneath, like the real thing, because a somersault shows it off.
  */
-export function keycapGeometry(around = 112): BufferGeometry {
+function keycapGeometry(around = 112): BufferGeometry {
   const H = CAP_HEIGHT;
   // the hollow, from the middle of its ceiling out and down to the foot
   const shell: Ring[] = [

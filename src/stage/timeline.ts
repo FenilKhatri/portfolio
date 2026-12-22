@@ -19,13 +19,29 @@ export function locate(marks: readonly Mark[], y: number): { from: number; to: n
 }
 
 /**
- * The stop the key belongs to. It leaves early in the direction of travel, so it lands about when
- * the camera arrives, and small scrolls back and forth don't make it jump twice.
+ * Which way the page is moving, and how far it has come. A small slip back doesn't count as turning
+ * round, and until it does, the page is treated as still being where it got to.
  */
-export function keyStop(marks: readonly Mark[], y: number, current: number): number {
-  const { from, to, raw } = locate(marks, y);
-  if (from === to) return from;
-  if (current <= from) return raw > 0.34 ? to : from;
-  if (current >= to) return raw < 0.66 ? from : to;
-  return raw > 0.5 ? to : from;
+export class Heading {
+  way: 1 | -1 = 1;
+  at = 0;
+
+  /** `slack` is how far back, in px, before it counts. */
+  follow(y: number, slack: number) {
+    if ((y - this.at) * this.way >= 0) this.at = y;
+    else if (Math.abs(y - this.at) > slack) {
+      this.way = y > this.at ? 1 : -1;
+      this.at = y;
+    }
+    return this;
+  }
+}
+
+/**
+ * The stop the key belongs to. It leaves early in the direction of travel, so it lands about when
+ * the camera arrives.
+ */
+export function keyStop(marks: readonly Mark[], { at, way }: Pick<Heading, "at" | "way">): number {
+  const { from, to, raw } = locate(marks, at);
+  return raw > (way > 0 ? 0.34 : 0.66) ? to : from;
 }

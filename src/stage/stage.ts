@@ -18,7 +18,7 @@ import { clamp, lerp } from "./noise.ts";
 import { Pins } from "./pins.ts";
 import { stopIndex, stops } from "./score.ts";
 import type { StopId } from "./score.ts";
-import { keyStop, locate } from "./timeline.ts";
+import { Heading, keyStop, locate } from "./timeline.ts";
 import type { Mark } from "./timeline.ts";
 
 export type Tier = "high" | "lite";
@@ -52,7 +52,7 @@ export type Layout = {
   horizon: { top: number; contact: number };
 };
 
-export type StageEvents = {
+type StageEvents = {
   /** the key has set off for another stop: the page clears the old text, unless the new stop shares it */
   onLeave: (index: number, at: { x: number; y: number }) => void;
   /** the key has landed on a stop: the page shows that stop's text */
@@ -67,11 +67,15 @@ export type StageEvents = {
   onKey: (box: { x: number; y: number; size: number; shown: boolean }) => void;
   /** page background, as CSS colours, and the horizon in percent */
   onSky: (sky: string, haze: string, horizon: number) => void;
+  /** the browser took the graphics away and did not give them back */
+  onGone: () => void;
 };
 
 export type StageOptions = {
   canvas: HTMLCanvasElement;
   tier: Tier;
+  /** which of the tier's levels to start at, 0 being the best */
+  level: number;
   /** the visitor asked for less motion */
   still: boolean;
   /** CSS family for the lettering on the key */
@@ -160,6 +164,7 @@ export class Stage {
   private pose: Pose | null = null;
   private scrollY = 0;
   private stop = 0;
+  private readonly heading = new Heading();
   private label = "";
   private flow: { beats: Beat[]; t: number } | null = null;
   private day = false;
@@ -172,8 +177,8 @@ export class Stage {
   private lastSky = "";
   private frame = 0;
   private last = 0;
-  private level = 0;
-  private slow = { sum: 0, count: 0, settle: 40 };
+  private level: number;
+  private slow = { sum: 0, count: 0, settle: 40, best: Infinity, since: 0, done: false };
   private running = false;
   private lost = false;
   private readonly vp = new Matrix4();
@@ -185,6 +190,7 @@ export class Stage {
   constructor(options: StageOptions) {
     this.options = options;
     const { canvas, tier } = options;
+    this.level = Math.min(options.level, LEVELS[tier].length - 1);
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
     this.renderer.setClearColor(0x000000, 0);
     // the shaders write finished screen colours themselves
@@ -223,7 +229,7 @@ export class Stage {
     };
     this.board = new Board(this.grid);
     this.board.quiet = options.still;
-    this.pins = new Pins(this.grid, this.shared, { round: tier === "high" ? 2 : 1, shadowSteps: LEVELS[tier][0].shadows });
+    this.pins = new Pins(this.grid, this.shared, { round: tier === "high" ? 2 : 1, shadowSteps: LEVELS[tier][this.level].shadows });
     this.cap = createKeycap(this.shared, options.font);
     this.key = new KeyMotion(SEATS.top);
     this.key.still = options.still;
@@ -238,10 +244,10 @@ export class Stage {
   async start(startAt: number) {
     this.scrollY = startAt;
     this.setLabel(stops[0].label);
-    await this.renderer.compileAsync(this.scene, this.camera);
+    if (this.renderer.extensions.has("KHR_parallel_shader_compile")) await this.renderer.compileAsync(this.scene, this.camera);
+    else this.renderer.compile(this.scene, this.camera);
     if (this.lost) return;
-    const { marks } = this.layoutNow ?? { marks: [] };
-    this.stop = marks.length ? locate(marks, startAt).from : 0;
+    this.stop = this.wantedStop();
     this.setLabel(stops[this.stop].label);
     const here = SEATS[stops[this.stop].id];
     if (this.options.still) {
@@ -655,14 +661,20 @@ export class Stage {
     const gap = now - this.last;
     this.last = now;
     if (this.options.still) {
-      const marks = this.layoutNow?.marks ?? [];
-      if (this.stale <= 0 && keyStop(marks, this.scrollY, this.stop) === this.stop) return;
+      if (this.stale <= 0 && this.wantedStop() === this.stop) return;
       this.stale--;
     }
     this.watch(gap);
     this.update(Math.min(gap / 1000, 0.05));
     this.render();
   };
+
+  /** Where the key should be for the current scroll position. */
+  private wantedStop() {
+    const l = this.layoutNow;
+    if (!l) return 0;
+    return keyStop(l.marks, this.heading.follow(this.scrollY, l.height * 0.08));
+  }
 
   /** Moves the show forward without drawing, then draws once. For stills and tests. */
   advance(seconds: number) {
@@ -678,7 +690,7 @@ export class Stage {
     const { marks } = l;
 
     // which stop, and does the key need to move?
-    const wanted = keyStop(marks, this.scrollY, this.stop);
+    const wanted = this.wantedStop();
     if (wanted !== this.stop) {
       if (still) this.settle(wanted);
       else {
@@ -787,13 +799,17 @@ export class Stage {
     const x0 = t.x * 2 - 1;
     const x1 = (t.x + t.w) * 2 - 1;
     const y1 = 1 - t.y * 2;
-    // a paragraph in the corner of an open scene
+    const across = t.w > 0.7;
+    // a paragraph in the corner of an open scene, or along its whole foot
     if (text === "none") {
-      // the closing screen has text along its whole foot
-      if (id === "contact") return { side: id, box: [-9, -9, 9, y1 - 0.1], soft: [0.4, 0.42], amount: 0.86 };
+      if (across) {
+        const upright = l.width < l.height;
+        const top = upright ? y1 + (id === "contact" ? 0.05 : -0.02) : y1 - 0.08;
+        return { side: id, box: [-9, -9, 9, top], soft: [0.4, upright ? 0.24 : 0.42], amount: upright ? 0.94 : 0.9 };
+      }
       return { side: id, box: [-9, -9, x1 - 0.12, y1 - 0.02], soft: [0.55, 0.34], amount: 0.8 };
     }
-    if (t.w > 0.7) return { side: "below", box: [-9, -9, 9, y1 - 0.02], soft: [0.4, 0.17], amount: 0.94 };
+    if (across) return { side: "below", box: [-9, -9, 9, y1 - 0.02], soft: [0.4, 0.17], amount: 0.94 };
     if (text === "left") return { side: "left", box: [-9, -9, x1 - 0.24, 9], soft: [0.44, 0.4], amount: 0.9 };
     return { side: "right", box: [x0 + 0.24, -9, 9, 9], soft: [0.44, 0.4], amount: 0.9 };
   }
@@ -848,35 +864,61 @@ export class Stage {
     (this.shared.uViewport.value as Vector2).set(Math.floor(l.width * ratio), Math.floor(l.height * ratio));
   }
 
+  private setLevel(level: number) {
+    const levels = LEVELS[this.options.tier];
+    if (levels[level].shadows !== levels[this.level].shadows) this.pins.setShadows(levels[level].shadows);
+    this.level = level;
+    this.slow.settle = 24;
+    this.applyLevel();
+  }
+
+  /** Turns quality down while frames take too long, unless that turns out not to help. */
   private watch(gap: number) {
     const s = this.slow;
-    if (gap > 250 || s.settle-- > 0) return; // a tab switch, or the page still warming up
+    if (s.done || gap > 250 || s.settle-- > 0) return; // a tab switch, or the page still warming up
     s.sum += gap;
     if (++s.count < 36) return;
     const average = s.sum / s.count;
     s.sum = s.count = 0;
-    const levels = LEVELS[this.options.tier];
-    if (average > 23 && this.level < levels.length - 1) {
-      this.level++;
-      s.settle = 24;
-      if (levels[this.level].shadows !== levels[this.level - 1].shadows) this.pins.setShadows(levels[this.level].shadows);
-      this.applyLevel();
+    if (average <= 23) return;
+    if (average < s.best * 0.9) {
+      s.best = average;
+      s.since = this.level;
+    } else if (this.level - s.since >= 2) {
+      // two steps down and no faster: the browser holds frames back, e.g. to save battery, so keep the good picture
+      s.done = true;
+      this.setLevel(s.since);
+      return;
     }
+    if (this.level < LEVELS[this.options.tier].length - 1) this.setLevel(this.level + 1);
   }
 
   private onLost = (e: Event) => {
-    e.preventDefault();
+    e.preventDefault(); // asks the browser to hand the context back when it can
     this.lost = true;
     this.pause();
+    this.waitForContext();
   };
 
+  /** Phones drop graphics contexts to save memory, mostly in the background, and usually return them. */
+  private waitForContext() {
+    window.clearTimeout(this.patience);
+    this.patience = window.setTimeout(() => {
+      if (document.hidden) this.waitForContext();
+      else this.options.events.onGone();
+    }, 3000);
+  }
+  private patience = 0;
+
   private onRestored = () => {
+    window.clearTimeout(this.patience);
     this.lost = false;
     this.stale = 3;
     this.resume();
   };
 
   dispose() {
+    window.clearTimeout(this.patience);
     this.pause();
     this.lost = true;
     const { canvas } = this.options;

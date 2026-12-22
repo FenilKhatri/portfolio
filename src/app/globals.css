@@ -4,7 +4,9 @@
  * Three layouts, chosen by shape rather than width alone.
  * Upright (the default): the subject on top, text below, sections in thumb's reach at the bottom.
  * wide: side by side, for anything wider than tall, phones held sideways included.
- * low: wide, but with hardly any height. small: upright with little height left between the browser's bars.
+ * low: wide, but with hardly any height.
+ * small: an upright panel with little height. It asks the panel, not the screen, because a phone's
+ * screen height changes whenever the browser's bars slide away.
  */
 @custom-variant wide {
   @media (min-aspect-ratio: 1/1) and (min-width: 50rem), (min-aspect-ratio: 1/1) and (max-height: 38rem) {
@@ -17,7 +19,7 @@
   }
 }
 @custom-variant small {
-  @media (orientation: portrait) and (max-height: 46rem) {
+  @container panel (orientation: portrait) and (max-height: 735px) {
     @slot;
   }
 }
@@ -50,8 +52,9 @@
   --cap: #ffb285;
   --cap-side: #f26a2c;
   --cap-ink: #141b57;
+  --dim: 0.72; /* list items that wait their turn */
 
-  --pad: clamp(1.15rem, 3.3vw, 4rem);
+  --pad: max(clamp(1.15rem, 3.3vw, 4rem), env(safe-area-inset-left), env(safe-area-inset-right));
   --bar: 4.5rem;
   color-scheme: dark;
   transition: --ink 0.8s ease, --mist 0.8s ease, --pin 0.8s ease, --pin-side 0.8s ease;
@@ -69,6 +72,7 @@
   --mist: #48518c;
   --pin: #ffffff;
   --pin-side: #b9c3ea;
+  --dim: 0.89;
   color-scheme: light;
 }
 
@@ -78,8 +82,7 @@
  */
 html {
   background: var(--haze);
-  font-size: clamp(100%, 2.6vw, 175%);
-  @variant small { font-size: clamp(87.5%, 2.35svh, 100%); }
+  font-size: max(clamp(87.5%, 2.35svh, 100%), min(2.6vw, 175%));
   @variant wide { font-size: clamp(100%, min(1.1111vw, 1.9753vh), 225%); }
   @variant low { font-size: clamp(75%, 3.6svh, 100%); }
 }
@@ -109,7 +112,7 @@ body::before {
   position: fixed;
   inset: 0 auto auto 0;
   width: 100%;
-  height: 100svh;
+  height: 100lvh; /* phones: still covers the screen when the browser's bars slide away */
   z-index: 1;
   pointer-events: none;
   opacity: 0;
@@ -238,6 +241,7 @@ body::before {
   z-index: 2; /* sticky makes its own layer, so it has to say it's in front of the canvas */
   top: 0;
   height: 100svh;
+  container: panel / size;
   margin-bottom: -100svh; /* takes no room, so it can stay put until its section has passed */
   overflow: clip;
   pointer-events: none; /* two panels can lie on top of each other; only text that shows takes clicks */
@@ -280,21 +284,49 @@ body::before {
 
 /* ---------- stills, where there is no 3D ---------- */
 
+/*
+ * A still keeps its shape. The middle of its subject (--at-x, --at-y, in percent of both picture and
+ * screen) stays where the stage would have put it, and its edges melt into the sky of the same colour.
+ */
 .still {
+  --shape: 390 / 700;
+  --at-x: var(--tall-x);
+  --at-y: var(--tall-y);
   position: absolute;
   inset: 0;
   z-index: -1;
-  mask-image: linear-gradient(transparent, #000 12%, #000 86%, transparent);
+  overflow: clip;
   transition: opacity 0.6s ease;
 }
 .still img {
+  position: absolute;
+  inset: 0;
+  margin: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: var(--tall);
+  object-position: var(--at-x) var(--at-y);
+  mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent);
+}
+/* beside text the whole subject has to fit, so there it is contained rather than cropped */
+.still[data-fit="whole"] img {
+  inset: auto;
+  max-width: none;
+  width: min(100%, 100svh * (var(--shape)));
+  height: auto;
+  aspect-ratio: var(--shape);
+  left: var(--at-x);
+  top: var(--at-y);
+  translate: calc(-1 * var(--at-x)) calc(-1 * var(--at-y));
+  mask-image: linear-gradient(transparent, #000 12%, #000 90%, transparent), linear-gradient(90deg, transparent, #000 2.5%, #000 97.5%, transparent);
+  mask-composite: intersect;
 }
 @variant wide {
-  .still img { object-position: var(--wide); }
+  .still {
+    --shape: 1440 / 900;
+    --at-x: var(--wide-x);
+    --at-y: var(--wide-y);
+  }
 }
 
 /* ---------- text that travels with the wave ---------- */
@@ -329,7 +361,7 @@ body::before {
 
 /* a list item that waits its turn */
 .turn { transition: opacity 0.45s ease; }
-.turn[data-on="false"] { opacity: 0.72; }
+.turn[data-on="false"] { opacity: var(--dim); }
 
 /* small square lights beside lists: the same pins as the board */
 .lamp {

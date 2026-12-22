@@ -14,7 +14,7 @@ export type Seat = {
 
 /** Half the key's width in world units, and its height. */
 export const KEY_SIZE = 4.3;
-export const KEY_TALL = KEY_SIZE * 0.74;
+const KEY_TALL = KEY_SIZE * 0.74;
 /** Centre height above the floor when it is pushed all the way in, flush with the board. */
 const SUNK = -2.7 + KEY_TALL / 2;
 

@@ -63,7 +63,7 @@ export default function Contact() {
               </li>
             ))}
           </ul>
-          <p className="text-[0.9375rem] text-mist">© {new Date().getFullYear()} Fenil Khatri, Surat</p>
+          <p className="text-[0.9375rem]">© {new Date().getFullYear()} Fenil Khatri, Surat</p>
         </footer>
       </div>
     </section>

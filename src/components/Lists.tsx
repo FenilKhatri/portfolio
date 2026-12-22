@@ -23,7 +23,7 @@ function Row({ id, title, aside, children, open }: { id: StopId; title: string; 
       <div data-on={here} className="turn">
       <button type="button" onClick={() => goToStop(id)} aria-current={here ? "step" : undefined} className="group flex w-full cursor-pointer items-baseline gap-3 rounded-md py-1 text-left wide:py-1.5 low:py-1">
         <span aria-hidden="true" data-on={here} className="lamp shrink-0" />
-        <span className="key-type text-[1.1875rem] leading-tight wide:text-[1.5rem] low:text-[1.3125rem]">{title}</span>
+        <span className="key-type text-[1.1875rem] leading-tight wide:text-[1.5rem] low:text-[1.3125rem]">{title}</span>{" "}
         {aside && <span className="ml-auto pl-2 text-right text-[0.9375rem] leading-tight text-mist">{aside}</span>}
       </button>
       <div data-open={here ? "yes" : open === "always" ? "room" : "no"} className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-500 ease-out data-[open=room]:grid-rows-[1fr] data-[open=yes]:grid-rows-[1fr] small:data-[open=room]:grid-rows-[0fr] low:data-[open=room]:grid-rows-[0fr]">
