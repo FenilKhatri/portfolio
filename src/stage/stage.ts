@@ -2,59 +2,49 @@ import { Color, LinearFilter, LinearMipmapLinearFilter, Matrix4, NoColorSpace, P
 import type { ColorSpace, IUniform } from "three";
 import { Board } from "./board.ts";
 import type { Formation } from "./board.ts";
-import { eyeOf, fitPose, horizonOf, horizonPose, mixPose, project, rad, samePose, under } from "./camera.ts";
-import type { Box, Point, Pose } from "./camera.ts";
-import { flowFor, PLINTHS, PROJECT_SEAT } from "./flows.ts";
+import { Cable } from "./cable.ts";
+import { eyeOf, horizonOf, mixPose, project, samePose } from "./camera.ts";
+import type { Pose } from "./camera.ts";
+import { flowFor, PLINTHS } from "./flows.ts";
 import type { Beat } from "./flows.ts";
 import * as shapes from "./formations.ts";
-import { cellX, cellZ, makeGrid } from "./grid.ts";
+import { makeGrid } from "./grid.ts";
 import type { Grid } from "./grid.ts";
 import { createKeycap } from "./keycap.ts";
 import type { Keycap } from "./keycap.ts";
-import { moods } from "./mood.ts";
+import { Look } from "./look.ts";
 import { KEY_SIZE, KeyMotion } from "./motion.ts";
-import type { Seat } from "./motion.ts";
-import { clamp, lerp } from "./noise.ts";
+import { clamp } from "./noise.ts";
+import { Opening } from "./opening.ts";
+import type { Shot } from "./opening.ts";
 import { Pace } from "./pace.ts";
+import { Picture } from "./picture.ts";
 import { Pins } from "./pins.ts";
+import { layRoute, lightAt } from "./routes.ts";
+import type { Route } from "./routes.ts";
 import { stopIndex, stops } from "./score.ts";
 import type { StopId } from "./score.ts";
 import { Heading, keyStop, locate } from "./timeline.ts";
-import type { Mark } from "./timeline.ts";
+import { poseFor, SEATS } from "./views.ts";
+import type { Layout } from "./views.ts";
 
 export type Tier = "high" | "lite";
 
-/**
- * How finely the scene may be drawn, in device pixels per CSS pixel, and how many pixels in all.
- * Big monitors would otherwise ask for several times the work of a laptop for the same picture.
- */
-const FINEST: Record<Tier, { ratio: number; pixels: number }> = {
-  high: { ratio: 1.6, pixels: 3.7e6 },
-  lite: { ratio: 2.2, pixels: 2e6 },
+/** The sharpest picture worth drawing, in device pixels per CSS pixel, and how many pixels in all. */
+const SHARPEST: Record<Tier, { ratio: number; pixels: number }> = {
+  high: { ratio: 2, pixels: 6e6 },
+  lite: { ratio: 3, pixels: 4.2e6 },
 };
-/** Below this the picture looks blurry, which is worse than a frame that comes late. Phone screens are finer, so they need more. */
-const COARSEST: Record<Tier, number> = { high: 1, lite: 1.75 };
-/** The test drawing is judged at this ratio. */
-const JUDGED = 0.7;
-/** A machine that needs longer than this for one frame, in ms, even drawn that coarsely, will never move smoothly. */
-const HOPELESS = 24;
+/** While everything moves it may be coarser, down to this ratio. Phone screens are finer, so they need more. */
+const MOVING: Record<Tier, number> = { high: 1, lite: 1.6 };
+/** From this many device pixels per CSS pixel on, edges need no smoothing while they move. */
+const DENSE = 1.75;
+/** A machine that needs longer than this for a frame drawn that coarsely, in ms, will never move smoothly. */
+const HOPELESS = 40;
 /** Screens faster than about 100 Hz get every second picture, unless a frame costs the graphics chip and the script less than this, in ms. */
 const SWIFT = 2.5;
 /** Seconds without input after which idle motion fades and the picture comes to rest. */
-const LIVELY = 1.8;
-
-/** What the page tells the stage about itself. Boxes are shares of the viewport. */
-export type Layout = {
-  width: number;
-  height: number;
-  marks: Mark<StopId>[];
-  /** where each stop's subject should appear */
-  frames: Partial<Record<StopId, Box>>;
-  /** where each stop's text is */
-  texts: Partial<Record<StopId, Box>>;
-  /** height of the horizon on the opening and closing screens, as a share from the top */
-  horizon: { top: number; contact: number };
-};
+const LIVELY: Record<Tier, number> = { high: 1.8, lite: 0.9 };
 
 type StageEvents = {
   /** the key has set off for another stop: the page clears the old text, unless the new stop shares it */
@@ -71,6 +61,8 @@ type StageEvents = {
   onKey: (box: { x: number; y: number; size: number; shown: boolean }) => void;
   /** page background, as CSS colours, and the horizon in percent */
   onSky: (sky: string, haze: string, horizon: number) => void;
+  /** the opening has come out on the first screen: the page may appear */
+  onReveal: () => void;
   /** no more 3D: the browser took the graphics away for good, or this machine can't keep up */
   onGone: () => void;
 };
@@ -96,81 +88,25 @@ const lin = (hex: string, k = 1) => {
   return new Vector3(c.r * k, c.g * k, c.b * k);
 };
 
-/** Every stop's colours as plain numbers: haze at dusk and by day, then sky at dusk and by day. */
-const tones = Object.fromEntries(Object.entries(moods).map(([id, m]) => [id, [...m.haze, ...m.sky].flatMap((c) => new Color().setStyle(c).toArray())])) as Record<StopId, number[]>;
-
-/** Where paint() keeps what: how far one can see (near, far), calm, the colours above, and the quiet area's box, softness and strength. */
-const LOOK = { near: 0, far: 1, calm: 2, haze: 3, sky: 9, box: 15, soft: 19, amount: 21, count: 22 } as const;
-
 /** Resolves when the browser has a moment to spare. */
 const spare = () => new Promise<void>((done) => (window.requestIdleCallback ? window.requestIdleCallback(() => done(), { timeout: 1500 }) : window.setTimeout(done, 80)));
 
-const seat = (x: number, z: number, hover: number, tilt: Seat["tilt"], floor = 0): Seat => ({ x, z, hover, tilt, floor });
-
-const SEATS: Record<StopId, Seat> = {
-  top: seat(10.5, 17, 6, [0.56, -0.2, 0.07]),
-  intro: seat(24, 6, 4.4, [0.4, -0.25, 0.05]),
-  travelbharat: seat(PROJECT_SEAT.x, PROJECT_SEAT.z, 4.6, [0.26, -0.1, 0.05]),
-  eldernest: seat(PROJECT_SEAT.x, PROJECT_SEAT.z, 4.6, [0.26, 0.1, -0.04]),
-  freshmart: seat(PROJECT_SEAT.x, PROJECT_SEAT.z, 4.6, [0.26, -0.1, 0.05]),
-  interface: seat(0, 24, 4.6, [0.42, 0.28, 0]),
-  server: seat(0, 24, 4.6, [0.42, 0.28, 0]),
-  data: seat(0, 24, 4.6, [0.42, 0.28, 0]),
-  delivery: seat(0, 24, 4.6, [0.42, 0.28, 0]),
-  about: seat(27, 18, 4.6, [0.2, -0.12, 0.05]),
-  model: seat(29, 18, 4.4, [0.34, 0.22, 0]),
-  slices: seat(-24, 15, 4.4, [0.34, 0.22, 0]),
-  speed: seat(28, 20, 4.4, [0.34, 0.22, 0]),
-  intent: seat(-11, 9, 4.4, [0.34, 0.22, 0]),
-  infolabz: seat(shapes.stairSeat(0).x, 0, 4.4, [0.44, -0.3, 0.04], shapes.stairSeat(0).y),
-  brainybeam: seat(shapes.stairSeat(1).x, 0, 4.4, [0.44, -0.3, 0.04], shapes.stairSeat(1).y),
-  unified: seat(shapes.stairSeat(2).x, 0, 4.4, [0.44, -0.3, 0.04], shapes.stairSeat(2).y),
-  prestious: seat(shapes.stairSeat(3).x, 0, 4.4, [0.44, -0.3, 0.04], shapes.stairSeat(3).y),
-  upmetrics: seat(shapes.stairSeat(4).x, 0, 4.4, [0.44, -0.3, 0.04], shapes.stairSeat(4).y),
-  contact: seat(0, 14, 6, [0.58, 0, 0]),
-};
-
-const keyPoints = (s: Seat): Point[] => {
-  const y = s.floor + s.hover;
-  const r = KEY_SIZE * 1.12;
-  return [
-    [s.x - r, y - 3, s.z - r],
-    [s.x + r, y - 3, s.z - r],
-    [s.x - r, y + 2.6, s.z + r],
-    [s.x + r, y + 2.6, s.z + r],
-    [s.x - r, y - 3, s.z + r],
-    [s.x + r, y - 3, s.z + r],
-  ];
-};
-
-const slab = (x: number, z: number, w: number, d: number, y: number): Point[] => [
-  [x, y, z],
-  [x + w, y, z],
-  [x, y, z + d],
-  [x + w, y, z + d],
-];
-
-/** What the camera has to get in for each of the four demonstrations. */
-const SUBJECT: Record<"model" | "slices" | "speed" | "intent", Point[]> = {
-  model: slab(-33, -29, 72, 36, 4),
-  slices: slab(-33, -26, 69, 30, 8),
-  speed: slab(-34, -29, 72, 38, 3),
-  intent: [...slab(-9, -18, 26, 14, 0), [4, 13, -10]],
-};
-
-/** Runs the board, the key and the camera, and keeps them in step with the page's scroll. */
+/** Runs the board, the key, the cable and the camera, and keeps them in step with the page's scroll. */
 export class Stage {
   readonly grid: Grid;
   private readonly options: StageOptions;
   private readonly renderer: WebGLRenderer;
+  private readonly picture: Picture;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(30, 1, 4, 700);
   private readonly board: Board;
   private readonly pins: Pins;
   private readonly cap: Keycap;
   private readonly key: KeyMotion;
+  private readonly cable: Cable;
+  private readonly look = new Look();
   private readonly shared: Record<string, IUniform>;
-  private readonly shapesMade = new Map<StopId, Formation>();
+  private readonly shapesMade = new Map<StopId, { formation: Formation; route: Route }>();
   private depthMap: { w: number; h: number; data: Uint8Array } | null = null;
 
   private layoutNow: Layout | null = null;
@@ -178,6 +114,8 @@ export class Stage {
   private pose: Pose | null = null;
   private scrollY = 0;
   private stop = 0;
+  /** the stop the key came from */
+  private cameFrom = 0;
   private readonly heading = new Heading();
   private label = "";
   private flow: { beats: Beat[]; t: number } | null = null;
@@ -194,20 +132,20 @@ export class Stage {
   private sway = { x: 0, y: 0, tx: 0, ty: 0 };
   private pointerWasNear = false;
   private lastSky = "";
-  /** the look of the scene as it is and as it should be; see LOOK */
-  private readonly look = new Float32Array(LOOK.count);
-  private readonly lookWanted = new Float32Array(LOOK.count);
-  private quietSide = "";
-  private painted = false;
-  private readonly css = new Color();
   private frame = 0;
   private last = 0;
-  private pace: Pace | null = null;
+  private pace = new Pace(1);
   /** true until the first frame after a rest, whose distance to the frame before says nothing */
   private woken = true;
+  /** the resting picture is being refined */
+  private developing = false;
   private running = false;
   private lost = false;
+  private opening: Opening | null = null;
+  private shot: Shot | null = null;
   private readonly vp = new Matrix4();
+  private readonly tie = new Vector3();
+  private readonly down = new Vector3();
   /** with less motion there is nothing to animate, so frames are drawn only when something changed */
   private stale = 3;
   /** which pictures have arrived; until then their pins stand there bare */
@@ -216,10 +154,12 @@ export class Stage {
   constructor(options: StageOptions) {
     this.options = options;
     const { canvas, tier } = options;
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
+    // the scene is drawn offscreen (see Picture), so the canvas itself needs no depth and no smoothing
+    this.renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, alpha: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
     this.renderer.setClearColor(0x000000, 0);
     // the shaders write finished screen colours themselves
     this.renderer.outputColorSpace = "srgb-linear" as ColorSpace;
+    this.picture = new Picture(this.renderer, (window.devicePixelRatio || 1) < DENSE ? 4 : 0);
     this.grid = tier === "high" ? makeGrid(144, 105, 1) : makeGrid(96, 70, 1.5);
 
     const blank = () => new Texture();
@@ -257,7 +197,8 @@ export class Stage {
     this.cap = createKeycap(this.shared, options.font);
     this.key = new KeyMotion(SEATS.top);
     this.key.still = options.still;
-    this.scene.add(this.pins.group, this.cap.mesh);
+    this.cable = new Cable(this.shared, { cord: { value: [lin("#99a2ff", 0.62), lin("#2f3a92", 1)] }, current: { value: [lin("#ff9a63", 1.5), lin("#ff6d2e", 1.3)] } }, tier === "high");
+    this.scene.add(this.cable.group, this.pins.group, this.cap.mesh);
     canvas.addEventListener("webglcontextlost", this.onLost);
     canvas.addEventListener("webglcontextrestored", this.onRestored);
   }
@@ -266,9 +207,10 @@ export class Stage {
 
   /**
    * Compiles shaders off the main thread where the browser can, then opens the show.
-   * Returns false, with nothing shown yet, if this machine is too slow for it.
+   * Returns false, with nothing shown yet, if this machine is too slow for it. The film plays first if
+   * it is still wanted by then.
    */
-  async start(startAt: number): Promise<boolean> {
+  async start(startAt: number, wantsOpening: () => boolean): Promise<boolean> {
     this.scrollY = startAt;
     this.setLabel(stops[0].label);
     const { maps } = this.pins;
@@ -278,18 +220,25 @@ export class Stage {
       this.renderer.compile(this.scene, this.camera);
       this.renderer.compile(maps.scene, maps.camera);
     }
+    this.picture.compile();
     if (this.lost) return false;
     // a busy scene, drawn before anyone is watching
-    const busy = this.poses[Math.min(stopIndex("travelbharat"), this.poses.length - 1)];
-    this.size(Math.min(1, this.finest));
-    if (this.measure(busy, 6) * Math.min(JUDGED, this.finest) ** 2 > HOPELESS) return false;
-    this.setPace();
-    this.stop = this.wantedStop();
+    const ms = this.measure(this.poses[Math.min(stopIndex("travelbharat"), this.poses.length - 1)]);
+    if (ms * this.least ** 2 > HOPELESS) return false;
+    this.pace.start(ms);
+    this.stop = this.cameFrom = this.wantedStop();
     this.setLabel(stops[this.stop].label);
     const here = SEATS[stops[this.stop].id];
     if (this.options.still) {
       this.settle(this.stop);
+    } else if (wantsOpening() && this.stop === 0) {
+      const l = this.layoutNow!;
+      const at = { x: here.x, y: here.floor + here.hover, z: here.z };
+      this.key.goTo(here, true);
+      this.opening = new Opening(this.grid, this.board, this.options.font, l.width / l.height, () => this.poses[0], at);
+      this.picture.film = { rush: new Vector3(0.5, 0.5, 0), veil: new Vector4(1, 0.7, 0.49, 0), grain: 1 };
     } else {
+      this.cable.lay(this.routeFor(stops[this.stop].id), true);
       this.key.seat = here;
       this.key.drop(46);
     }
@@ -298,76 +247,49 @@ export class Stage {
     return true;
   }
 
-  /** Draws the same frame a few times and waits for each. Returns, and remembers, what one takes in ms at a ratio of 1. */
-  private measure(pose: Pose, times: number): number {
+  /** Draws the same frame a few times in full and waits for each, to learn what one takes in ms. */
+  private measure(pose: Pose): number {
     const l = this.layoutNow!;
     const gl = this.renderer.getContext();
     const pixel = new Uint8Array(4);
-    const own = this.pose;
     this.pose = { ...pose };
     let ms = Infinity;
     const begun = performance.now();
     // the first ones are slower: the chip is still waking up
-    for (let i = 0; i < times && (i < 2 || performance.now() - begun < 160); i++) {
+    for (let i = 0; i < 6 && (i < 2 || performance.now() - begun < 160); i++) {
       const t = performance.now();
       this.board.changed = true;
       this.render();
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       if (i > 0) ms = Math.min(ms, performance.now() - t);
     }
-    this.pose = own;
-    ms /= this.renderer.getPixelRatio() ** 2;
-    this.cost = ms / (l.width * l.height);
+    this.pose = null;
+    this.cost = ms / (l.width * l.height * this.picture.ratio ** 2);
     return ms;
   }
-  /** milliseconds per CSS pixel at a ratio of 1, once measured */
+  /** milliseconds per device pixel, once measured */
   private cost = 0;
-  private sure = false;
 
-  /**
-   * At its first rest the stage has run for a while, so the chip is at full speed and a second
-   * measurement is fairer. The picture stands still, so nobody sees it.
-   */
-  private secondLook() {
-    this.sure = true;
-    const { pace } = this;
-    if (!pace || !this.pose || pace.lowered || pace.ratio === pace.finest) return;
-    const before = this.cost;
-    this.measure(this.pose, 3);
-    if (this.cost < before) this.setPace();
-    else this.cost = before;
-    this.board.changed = true;
-    this.render();
+  /** The coarsest share a moving picture may have. */
+  private get least() {
+    const { ratio } = this.picture;
+    return Math.min(MOVING[this.options.tier], ratio * 0.8) / ratio;
   }
 
-  private get finest() {
-    const l = this.layoutNow;
-    const { ratio, pixels } = FINEST[this.options.tier];
-    return Math.min(window.devicePixelRatio || 1, ratio, l ? Math.sqrt(pixels / (l.width * l.height)) : ratio);
-  }
-
-  /** Chooses how finely to draw in the present window. */
-  private setPace() {
-    const l = this.layoutNow;
-    if (!l) return;
-    this.pace = new Pace(this.finest, COARSEST[this.options.tier]);
-    if (this.cost) this.pace.start(this.cost * l.width * l.height);
-    this.resize();
-  }
-
-  private resize() {
-    this.size(this.pace?.ratio ?? Math.min(1, this.finest));
-  }
-
-  private size(ratio: number) {
-    const l = this.layoutNow;
-    if (l) this.renderer.setDrawingBufferSize(l.width, l.height, ratio);
+  /** Fits the drawing to the window: as sharp as the screen, within reason. */
+  private fit() {
+    const l = this.layoutNow!;
+    const { ratio, pixels } = SHARPEST[this.options.tier];
+    const area = l.width * l.height;
+    this.picture.resize(l.width, l.height, Math.min(window.devicePixelRatio || 1, ratio, Math.sqrt(pixels / area)));
+    this.pace = new Pace(this.least);
+    if (this.cost) this.pace.start(this.cost * area * this.picture.ratio ** 2);
   }
 
   /** Makes everything the later stops need while there is time, so that arriving at one never has to wait for it. */
   private async prepare() {
     const texts = [...stops.map((s) => s.label), "Lights\non", "Lights\noff"];
-    const jobs = [...texts.map((text) => () => this.cap.prepare(text, this.renderer)), ...stops.map(({ id }) => () => this.formationFor(id))];
+    const jobs = [...texts.map((text) => () => this.cap.prepare(text, this.renderer)), ...stops.map(({ id }) => () => void this.shapeFor(id))];
     for (const job of jobs) {
       await spare();
       if (this.lost) return;
@@ -433,10 +355,9 @@ export class Stage {
     this.layoutNow = next;
     if (resized) {
       this.camera.aspect = next.width / next.height;
-      this.setPace();
+      this.fit();
     }
-    const aspect = next.width / next.height;
-    this.poses = next.marks.map((m) => this.poseFor(m.id, next, aspect));
+    this.poses = next.marks.map((m) => poseFor(m.id, next, this.grid, (id) => this.shapeFor(id).formation.height));
     if (!this.pose && this.poses.length) this.pose = { ...this.poses[0] };
     const s = shapes.screenRect(this.grid);
     const p = shapes.portraitRect(this.grid);
@@ -446,72 +367,10 @@ export class Stage {
     this.stir();
   }
 
-  private poseFor(id: StopId, l: Layout, aspect: number): Pose {
-    const box = l.frames[id] ?? { x: 0.5, y: 0.1, w: 0.45, h: 0.8 };
-    const s = SEATS[id];
-    const tall = aspect < 1;
-    const screenRect = shapes.screenRect(this.grid);
-    switch (id) {
-      case "top":
-      case "contact": {
-        const line = id === "top" ? l.horizon.top : l.horizon.contact;
-        // turned a little, so the eye never looks straight down the gaps between two rows of pins
-        const az = rad(id === "top" ? -11 : 11);
-        const look = (horizon: number) => horizonPose([s.x, s.floor + s.hover, s.z], { w: 10.6, h: 8.8 }, box, horizon, rad(tall ? 48 : 36), aspect, az);
-        return under(line, look, (p) => this.skyline(p, id, aspect));
-      }
-      case "intro":
-        return fitPose([...keyPoints(s), [s.x - 16, 0, s.z - 14], [s.x + 14, 0, s.z + 8]], { az: rad(-24), el: rad(24), fov: rad(34) }, box, aspect);
-      case "travelbharat":
-      case "eldernest":
-      case "freshmart": {
-        const plinths = id === "travelbharat" ? [] : PLINTHS[id];
-        const pts = [...slab(...screenRect, shapes.SCREEN_HEIGHT), ...keyPoints(s), ...plinths.flatMap((p) => slab(...p, 2.4))];
-        const az = id === "eldernest" ? 11 : id === "freshmart" ? -9 : -15;
-        return fitPose(pts, { az: rad(az), el: rad(tall ? 58 : 50), fov: rad(30) }, box, aspect);
-      }
-      case "interface":
-      case "server":
-      case "data":
-      case "delivery": {
-        const i = stopIndex(id) - stopIndex("interface");
-        const { x, w, front, deep, rise, count } = shapes.TERRACE;
-        const pts = [...keyPoints(s), ...slab(x, front - deep * count, w, 0, rise * count + 1), ...slab(x, front, w, 0, 0)];
-        return fitPose(pts, { az: rad(24 - i * 3), el: rad((tall ? 40 : 31) + i * 1.5), fov: rad(30) }, box, aspect);
-      }
-      case "about":
-        return fitPose([...slab(...shapes.portraitRect(this.grid), 4), ...keyPoints(s)], { az: rad(12), el: rad(62), fov: rad(26) }, box, aspect);
-      case "model":
-      case "slices":
-      case "speed":
-      case "intent":
-        return fitPose([...SUBJECT[id], ...keyPoints(s)], { az: rad(id === "slices" || id === "intent" ? 26 : 18), el: rad(tall ? 46 : 36), fov: rad(30) }, box, aspect);
-      default: {
-        const i = stopIndex(id) - stopIndex("infolabz");
-        const { x, w, near, far, low, rise } = shapes.STAIR;
-        const x0 = x + w * (i - 0.9);
-        const pts = [...slab(x0, far, w * 2.8, near - far, low + rise * i), [x0, low + rise * Math.max(i - 1, 0) - 2, near] as Point, ...keyPoints(s)];
-        return fitPose(pts, { az: rad(-27 + i * 2), el: rad(tall ? 30 : 25), fov: rad(30) }, box, aspect);
-      }
-    }
-  }
-
-  /** The highest point of a stop's board on screen, in clip space, leaving out what the haze hides. */
-  private skyline(pose: Pose, id: StopId, aspect: number) {
-    const { height } = this.formationFor(id);
-    const [near, far] = moods[id].fog;
-    const seen = pose.dist * lerp(near, far, 0.7);
-    let top = -9;
-    for (let i = 0; i < this.grid.count; i += 2) {
-      const at = project(pose, aspect, [cellX(this.grid, i), height[i], cellZ(this.grid, i)]);
-      if (at.depth > 1 && at.depth < seen && Math.abs(at.x) < 1.04 && at.y > top) top = at.y;
-    }
-    return top;
-  }
-
   /* ---------- formations ---------- */
 
-  private formationFor(id: StopId): Formation {
+  /** A stop's landscape and the cable's way through it. */
+  private shapeFor(id: StopId): { formation: Formation; route: Route } {
     const made = this.shapesMade.get(id);
     if (made) return made;
     const g = this.grid;
@@ -552,9 +411,12 @@ export class Stage {
       default:
         f = shapes.stairs(g, stopIndex(id) - stopIndex("infolabz"));
     }
-    this.shapesMade.set(id, f);
-    return f;
+    const shape = { formation: f, route: layRoute(id, s, g, f) };
+    this.shapesMade.set(id, shape);
+    return shape;
   }
+
+  private routeFor = (id: StopId) => this.shapeFor(id).route;
 
   private depthAt = (u: number, v: number) => {
     const d = this.depthMap;
@@ -565,18 +427,21 @@ export class Stage {
   };
 
   private reform(instant = this.options.still) {
-    const id = stops[this.stop].id;
+    const { id } = stops[this.stop];
     const s = SEATS[id];
-    this.board.form(this.formationFor(id), s.x, s.z, { instant });
+    const { formation, route } = this.shapeFor(id);
+    this.board.form(formation, s.x, s.z, { instant });
+    this.cable.lay(route, instant);
   }
 
   /** Puts everything at a stop at once, without the journey. */
   private settle(index: number) {
     this.stir();
-    this.stop = index;
+    this.stop = this.cameFrom = index;
     this.key.goTo(SEATS[stops[index].id], true);
     this.setLabel(stops[index].label);
     this.reform(true);
+    this.cable.set(this.routeFor(stops[index].id).light.rest);
     this.arrive();
     this.runFlow();
   }
@@ -646,8 +511,9 @@ export class Stage {
   private strike(byVisitor: boolean) {
     const { x, z } = this.key.position;
     const { still } = this.options;
+    const { id } = stops[this.stop];
     if (!still) this.lamp = 2.4;
-    if (byVisitor && stops[this.stop].id === "top") {
+    if (byVisitor && id === "top") {
       this.pressed = true;
       const on = !this.day;
       this.lights(on);
@@ -661,10 +527,18 @@ export class Stage {
         still ? 0 : 90
       );
     }
-    if (!still) this.board.ripple(x, z, byVisitor ? { amp: 2.8, reach: 62, light: 1.1 } : { amp: 2.1, reach: 44 });
+    if (!still) {
+      this.board.ripple(x, z, byVisitor ? { amp: 2.8, reach: 62, light: 1.1 } : { amp: 2.1, reach: 44 });
+      if (byVisitor) this.cable.pulse();
+    }
     if (!byVisitor) {
       this.reform();
+      const { light } = this.routeFor(id);
+      this.cable.set(this.stop >= this.cameFrom ? light.come : light.back);
+      this.cameFrom = this.stop;
       this.arrive();
+      // the end of the line: every row lights up
+      if (id === "contact" && !still) this.board.ripple(x, z, { amp: 1.1, reach: 90, speed: 40, band: 16, light: 1.5 });
     }
     this.options.events.onStrike(this.keyOnScreen(), byVisitor);
     this.runFlow();
@@ -675,7 +549,6 @@ export class Stage {
     const beats = flowFor(id, this.grid, shapes.screenRect(this.grid));
     if (!beats.length) {
       this.flow = null;
-      if (id === "interface" || id === "server" || id === "data" || id === "delivery") this.runStack(stopIndex(id) - stopIndex("interface"));
       return;
     }
     if (this.options.still) {
@@ -687,14 +560,52 @@ export class Stage {
     this.flow = { beats: [...beats].sort((a, b) => a.at - b.at), t: 0 };
   }
 
-  /** Behind the button: light runs from the key back to the layer being talked about. */
-  private runStack(layer: number) {
-    if (this.options.still) return;
-    const { front, deep, w } = shapes.TERRACE;
-    const edge = front - layer * deep - 0.5;
-    for (const [i, x] of [-12, -4, 4, 12].entries()) {
-      this.board.signal({ x: x * 0.3, z: 18, path: [[x, 15], [x, edge], [i < 2 ? -w / 2 : w / 2, edge]], speed: 62, strength: 1.4, life: 6 });
+  /* ---------- the opening ---------- */
+
+  get playing() {
+    return this.opening !== null;
+  }
+
+  /** Cuts the opening short. */
+  skip() {
+    this.opening?.skip();
+  }
+
+  /** The countdown is on: neither key nor cable are there yet. */
+  private get leading() {
+    return this.opening !== null && !this.opening.cut;
+  }
+
+  private playOpening(dt: number) {
+    const { shot, cues } = this.opening!.update(dt);
+    this.shot = shot;
+    const film = this.picture.film!;
+    film.veil.w = shot.veil;
+    film.rush.z = shot.rush;
+    film.grain = shot.grain;
+    this.look.dark = shot.dark;
+    this.pose = shot.pose;
+    for (const cue of cues) {
+      if (cue === "cut") {
+        this.reform(true);
+        this.cable.set(0);
+        this.lamp = 2.4;
+      }
+      if (cue === "reveal") this.options.events.onReveal();
+      if (cue === "land") {
+        // the key pushes itself in once, and the wave brings the page up
+        this.landing = true;
+        this.key.tap();
+      }
+      if (cue === "end") this.endOpening();
     }
+  }
+
+  private endOpening() {
+    this.opening = this.shot = null;
+    this.picture.film = null;
+    this.look.dark = 0;
+    this.stir();
   }
 
   /* ---------- light switch ---------- */
@@ -720,6 +631,7 @@ export class Stage {
 
   /** Pointer in clip space; touch screens only call this for taps. */
   point(x: number, y: number, strength = 1) {
+    if (this.opening) return;
     const hit = this.boardAt(x, y);
     this.sway.tx = x;
     this.sway.ty = y;
@@ -739,7 +651,7 @@ export class Stage {
 
   /** A click on the board itself. */
   poke(x: number, y: number) {
-    if (this.options.still) return;
+    if (this.options.still || this.opening) return;
     const hit = this.boardAt(x, y);
     if (hit) this.board.ripple(hit.x, hit.z, { amp: 1.7, reach: 24, band: 10, light: 0.8 });
     this.stir();
@@ -772,7 +684,7 @@ export class Stage {
   }
 
   pause() {
-    this.running = false;
+    this.running = this.developing = false;
     cancelAnimationFrame(this.frame);
     this.frame = 0;
   }
@@ -781,7 +693,10 @@ export class Stage {
   private stir() {
     this.idle = 0;
     this.stale = 3;
-    if (!this.running || this.frame) return;
+    this.picture.disturb();
+    if (!this.running || (this.frame && !this.developing)) return;
+    cancelAnimationFrame(this.frame);
+    this.developing = false;
     this.woken = true;
     this.frame = requestAnimationFrame(this.tick);
   }
@@ -790,22 +705,38 @@ export class Stage {
     this.frame = 0;
     if (!this.running) return;
     const gap = now - this.last;
-    if (!this.woken && gap < 9.5 && !this.swift) {
+    const { moving } = this;
+    if (!this.woken && gap < (!moving && this.pace.halved ? 26 : this.swift ? 0 : 9.5)) {
       this.frame = requestAnimationFrame(this.tick);
       return;
     }
     this.last = now;
-    if (!this.woken && this.pace) {
-      if (this.pace.frame(gap)) this.resize();
+    if (!this.woken) {
+      if (moving) this.pace.moved(gap);
+      else this.pace.rested(gap);
       if (this.pace.hopeless) return this.options.events.onGone();
     }
     const begun = performance.now();
     this.update(this.woken ? 1 / 60 : Math.min(gap / 1000, 0.05));
     this.woken = false;
+    // a moving picture hides what it lacks; one that stands gets every pixel the screen has
+    const share = moving ? this.pace.share : 1;
+    this.picture.share = Math.min(share, this.picture.share + 0.1);
     this.render();
     this.work += (performance.now() - begun - this.work) * 0.05;
     if (!this.atRest()) this.frame = requestAnimationFrame(this.tick);
-    else if (!this.sure) this.secondLook();
+    else {
+      this.developing = true;
+      this.frame = requestAnimationFrame(this.develop);
+    }
+  };
+
+  /** At rest there is time to smooth every edge; see Picture. */
+  private develop = () => {
+    this.frame = 0;
+    if (!this.running) return;
+    if (this.picture.refine(this.scene, this.camera)) this.developing = false;
+    else this.frame = requestAnimationFrame(this.develop);
   };
 
   /** script time per frame in ms, smoothed */
@@ -813,8 +744,13 @@ export class Stage {
 
   private get swift() {
     const l = this.layoutNow;
-    const ratio = this.pace?.ratio ?? 1;
-    return this.options.tier === "high" && !!l && this.work < SWIFT && this.cost > 0 && this.cost * l.width * l.height * ratio * ratio < SWIFT;
+    const { ratio, share } = this.picture;
+    return this.options.tier === "high" && !!l && this.work < SWIFT && this.cost > 0 && this.cost * l.width * l.height * (ratio * share) ** 2 < SWIFT;
+  }
+
+  /** The whole picture moves, not just something small in it. */
+  private get moving() {
+    return this.opening !== null || !this.arrived || this.key.flying || this.board.waving;
   }
 
   /** Nothing on stage will change until somebody does something, so there is no need to keep drawing. */
@@ -827,12 +763,14 @@ export class Stage {
       !inviting &&
       !this.flow &&
       this.arrived &&
-      this.toned &&
+      this.look.settled &&
       this.key.resting &&
+      this.cable.resting &&
       this.board.resting &&
       this.dawn.radius > 1e3 &&
       this.dawn.mix === (this.day ? 1 : 0) &&
       this.lamp === LAMP &&
+      this.picture.share === 1 &&
       this.loaded.every((here, i) => !here || ready[i] === 1)
     );
   }
@@ -848,15 +786,18 @@ export class Stage {
 
   /** From now on draws at exactly this many device pixels per CSS pixel. For stills and tests. */
   fixScale(ratio: number) {
-    this.pace = new Pace(ratio, ratio);
-    this.resize();
+    const l = this.layoutNow!;
+    this.picture.resize(l.width, l.height, ratio);
+    this.pace = new Pace(1);
   }
 
-  /** Moves the show forward without drawing, then draws once. For stills and tests. */
-  advance(seconds: number) {
+  /** Moves the show forward without drawing, then draws once, as finely as it can. For stills and tests. */
+  advance(seconds: number, refined = false) {
     this.pause();
     for (let t = 0; t < seconds; t += 1 / 60) this.update(1 / 60);
+    this.picture.share = 1;
     this.render();
+    while (refined && !this.picture.refine(this.scene, this.camera));
   }
 
   private update(dt: number) {
@@ -867,7 +808,7 @@ export class Stage {
 
     // which stop, and does the key need to move?
     const wanted = this.wantedStop();
-    if (wanted !== this.stop) {
+    if (wanted !== this.stop && !this.opening) {
       if (still) this.settle(wanted);
       else {
         this.options.events.onLeave(wanted, this.keyOnScreen());
@@ -879,19 +820,20 @@ export class Stage {
 
     // idle motion fades a while after the last input
     this.idle += dt;
-    this.life = this.idle < LIVELY ? Math.min(1, this.life + dt * 3) : Math.max(0, this.life - dt * 1.2);
+    this.life = this.idle < LIVELY[this.options.tier] ? Math.min(1, this.life + dt * 3) : Math.max(0, this.life - dt * 1.2);
     this.key.life = this.life;
     if (!still) this.board.traffic = this.life > 0.6 ? 1 : 0;
 
     // camera
-    const { from, to, eased } = locate(marks, this.scrollY);
+    const { from, to, raw, eased } = locate(marks, this.scrollY);
     const goal = still ? this.poses[this.stop] : mixPose(this.poses[from], this.poses[to], eased);
-    if (!this.pose || still) this.pose = { ...goal };
+    if (this.opening) this.playOpening(dt);
+    else if (!this.pose || still) this.pose = { ...goal };
     else this.pose = mixPose(this.pose, goal, 1 - Math.exp(-dt * 9));
     const sway = this.sway;
     sway.x += (sway.tx - sway.x) * (1 - Math.exp(-dt * 3));
     sway.y += (sway.ty - sway.y) * (1 - Math.exp(-dt * 3));
-    this.arrived = samePose(this.pose, goal) && Math.abs(sway.tx - sway.x) + Math.abs(sway.ty - sway.y) < 0.004;
+    this.arrived = !this.opening && samePose(this.pose!, goal) && Math.abs(sway.tx - sway.x) + Math.abs(sway.ty - sway.y) < 0.004;
 
     // pictures come up on their pins once they have arrived
     const ready = this.shared.uReady.value as number[];
@@ -912,7 +854,7 @@ export class Stage {
     }
 
     // the opening key asks to be pressed
-    if (!still && this.stop === 0 && !this.pressed && this.invites > 0 && !this.key.flying) {
+    if (!still && !this.opening && this.stop === 0 && !this.pressed && this.invites > 0 && !this.key.flying) {
       this.invite -= dt;
       if (this.invite <= 0) {
         this.invite = 3.2;
@@ -924,10 +866,16 @@ export class Stage {
 
     // two half steps when frames are long keeps the springs crisp
     const parts = dt > 0.034 ? 2 : 1;
+    const here = still ? this.stop : this.cameFrom;
+    const light = lightAt(this.routeFor(stops[here].id), still ? 0 : clamp(from + raw - here, -1, 1), this.heading.way);
     for (let i = 0; i < parts; i++) {
       this.key.update(dt / parts, this.onKeyEvent);
-      this.board.press(this.key.position.x, this.key.position.z, KEY_SIZE * 0.97, this.key.position.y - KEY_SIZE * 0.37);
+      const { position, rotation } = this.key;
+      this.board.press(position.x, position.z, this.leading ? 0 : KEY_SIZE * 0.97, position.y - KEY_SIZE * 0.37);
       this.board.step(dt / parts);
+      this.tie.set(0, -KEY_SIZE * 0.3, 0).applyQuaternion(rotation).add(position);
+      this.down.set(0, -1, 0).applyQuaternion(rotation);
+      this.cable.update(dt / parts, this.tie, this.down, this.key.flying, light, this.life, this.board, still);
     }
 
     this.lamp += (LAMP - this.lamp) * (1 - Math.exp(-dt * 3.4));
@@ -939,96 +887,20 @@ export class Stage {
     const day = this.day ? 1 : 0;
     this.dawn.mix += (day - this.dawn.mix) * (1 - Math.exp(-dt * 4.2));
     if (Math.abs(day - this.dawn.mix) < 0.004) this.dawn.mix = day;
-    this.paint(from, to, still ? 0 : eased, dt);
+
+    // colours, haze and quiet areas
+    const [a, b] = still ? [this.stop, this.stop] : [from, to];
+    this.look.update(l, stops[a].id, stops[b].id, still ? 0 : eased, dt, still);
   }
 
-  /** Colours, haze and quiet areas for where we are between two stops. They ease over, since a link can jump far. */
-  private paint(from: number, to: number, t: number, dt: number) {
-    if (this.options.still) from = to = this.stop;
-    const { look, lookWanted: want } = this;
-    const a = moods[stops[from].id];
-    const b = moods[stops[to].id];
-    want[LOOK.near] = lerp(a.fog[0], b.fog[0], t);
-    want[LOOK.far] = lerp(a.fog[1], b.fog[1], t);
-    want[LOOK.calm] = lerp(a.calm, b.calm, t);
-    const ta = tones[stops[from].id];
-    const tb = tones[stops[to].id];
-    for (let i = 0; i < ta.length; i++) want[LOOK.haze + i] = lerp(ta[i], tb[i], t);
-
-    // between two layouts the quiet area fades out and in again; within one it glides
-    const qa = this.quietFor(stops[from].id);
-    const qb = this.quietFor(stops[to].id);
-    const together = qa.side === qb.side;
-    const q = together || t >= 0.5 ? qb : qa;
-    const jump = this.options.still || !this.painted;
-    const away = !jump && q.side !== this.quietSide && look[LOOK.amount] > 0.03;
-    for (let i = 0; i < 6; i++) {
-      const [now, there] = i < 4 ? [together ? lerp(qa.box[i], qb.box[i], t) : q.box[i], LOOK.box + i] : [q.soft[i - 4], LOOK.soft + i - 4];
-      want[there] = away ? look[there] : now;
-      if (!away && q.side !== this.quietSide) look[there] = now;
-    }
-    want[LOOK.amount] = away ? 0 : together ? lerp(qa.amount, qb.amount, t) : q.amount * Math.abs(1 - 2 * t);
-    if (!away) this.quietSide = q.side;
-
-    const k = jump ? 1 : 1 - Math.exp(-dt * 14);
-    this.toned = !away;
-    for (let i = 0; i < LOOK.count; i++) {
-      const d = want[i] - look[i];
-      if (jump || (d < 0.0003 && d > -0.0003)) look[i] = want[i];
-      else {
-        look[i] += d * k;
-        this.toned = false;
-      }
-    }
-    this.painted = true;
-
-    const u = this.shared;
-    const { dist } = this.pose!;
-    (u.uFogRange.value as Vector2).set(dist * look[LOOK.near], dist * look[LOOK.far]);
-    (u.uFog.value as Vector3[]).forEach((c, i) => c.fromArray(look, LOOK.haze + i * 3));
-    u.uCalm.value = look[LOOK.calm];
-    (u.uDawn.value as Vector4).z = this.dawn.radius;
-    (u.uQuiet.value as Vector4).fromArray(look, LOOK.box);
-    (u.uQuietSoft.value as Vector2).fromArray(look, LOOK.soft);
-    u.uQuietAmount.value = look[LOOK.amount];
-
-    const { css } = this;
-    const { mix } = this.dawn;
-    const style = (at: number) => `#${css.setRGB(lerp(look[at], look[at + 3], mix), lerp(look[at + 1], look[at + 4], mix), lerp(look[at + 2], look[at + 5], mix)).getHexString()}`;
-    const skyCss = style(LOOK.sky);
-    const hazeCss = style(LOOK.haze);
+  /** Shows the page the sky that goes with the scene. */
+  private dress() {
+    const { top, haze } = this.look.sky(this.dawn.mix);
     const horizon = Math.round(clamp(((1 - horizonOf(this.pose!)) / 2) * 100, -40, 100) * 5) / 5;
-    const key = skyCss + hazeCss + horizon;
-    if (key !== this.lastSky) {
-      this.lastSky = key;
-      this.options.events.onSky(skyCss, hazeCss, horizon);
-    }
-  }
-  /** colours and quiet areas are where they should be */
-  private toned = false;
-
-  /** The part of the screen a stop's text needs: a box in clip space, open to the nearest screen edges. */
-  private quietFor(id: StopId): { side: string; box: [number, number, number, number]; soft: [number, number]; amount: number } {
-    const l = this.layoutNow!;
-    const { text } = stops[stopIndex(id)];
-    const t = l.texts[id];
-    if (!t) return { side: "none", box: [-9, -9, -9, 9], soft: [0.4, 0.4], amount: 0 };
-    const x0 = t.x * 2 - 1;
-    const x1 = (t.x + t.w) * 2 - 1;
-    const y1 = 1 - t.y * 2;
-    const across = t.w > 0.7;
-    // a paragraph in the corner of an open scene, or along its whole foot
-    if (text === "none") {
-      if (across) {
-        const upright = l.width < l.height;
-        const top = upright ? y1 + (id === "contact" ? 0.05 : -0.02) : y1 - 0.08;
-        return { side: id, box: [-9, -9, 9, top], soft: [0.4, upright ? 0.24 : 0.42], amount: upright ? 0.94 : 0.9 };
-      }
-      return { side: id, box: [-9, -9, x1 - 0.12, y1 - 0.02], soft: [0.55, 0.34], amount: 0.8 };
-    }
-    if (across) return { side: "below", box: [-9, -9, 9, y1 - 0.02], soft: [0.4, 0.17], amount: 0.94 };
-    if (text === "left") return { side: "left", box: [-9, -9, x1 - 0.24, 9], soft: [0.44, 0.4], amount: 0.9 };
-    return { side: "right", box: [x0 + 0.24, -9, 9, 9], soft: [0.44, 0.4], amount: 0.9 };
+    const key = top + haze + horizon;
+    if (key === this.lastSky) return;
+    this.lastSky = key;
+    this.options.events.onSky(top, haze, horizon);
   }
 
   private render() {
@@ -1040,10 +912,10 @@ export class Stage {
       p.el += -this.sway.y * 0.018;
     }
     const cam = this.camera;
-    const eye = eyeOf(p);
-    cam.position.set(...eye);
+    cam.position.set(...eyeOf(p));
     cam.lookAt(p.tx, p.ty, p.tz);
     cam.fov = (p.fov * 180) / Math.PI;
+    cam.near = this.shot?.near ?? 4;
     cam.updateProjectionMatrix();
     // lens shift: slides the picture so the subject sits in its frame on the page
     cam.projectionMatrix.elements[8] -= p.ox;
@@ -1052,21 +924,29 @@ export class Stage {
     cam.updateMatrixWorld();
 
     const { mesh } = this.cap;
+    mesh.visible = this.cable.group.visible = !this.leading;
     mesh.position.copy(this.key.position);
     mesh.quaternion.copy(this.key.rotation);
     mesh.scale.copy(this.key.scale).multiplyScalar(KEY_SIZE);
-    (this.shared.uKey.value as Vector4).set(mesh.position.x, mesh.position.y, mesh.position.z, KEY_SIZE);
-    this.shared.uKeyLight.value = this.lamp;
-    this.shared.uKeyFloor.value = this.key.seat.floor;
+    const u = this.shared;
+    (u.uKey.value as Vector4).set(mesh.position.x, this.leading ? 1e3 : mesh.position.y, mesh.position.z, KEY_SIZE);
+    u.uKeyLight.value = this.lamp;
+    u.uKeyFloor.value = this.key.seat.floor;
+    (u.uDawn.value as Vector4).z = this.dawn.radius;
+    this.look.apply(u, p.dist);
 
     this.pins.upload(this.renderer);
     this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    this.pins.cull(this.vp, (l.height * this.renderer.getPixelRatio()) / 2 / Math.tan(p.fov / 2));
-    this.renderer.render(this.scene, cam);
+    const { ratio, share } = this.picture;
+    this.cable.screen(l.width * ratio * share, l.height * ratio * share);
+    // rounder keys only where they are large to the eye, not just because the screen is fine
+    this.pins.cull(this.vp, (l.height * Math.min(ratio, 1.6)) / 2 / Math.tan(p.fov / 2), u.uQuietAmount.value > 0.985 ? (u.uQuiet.value as Vector4) : null);
+    this.picture.draw(this.scene, cam);
+    this.dress();
 
     const at = project(p, l.width / l.height, [mesh.position.x, mesh.position.y, mesh.position.z]);
     const size = ((KEY_SIZE * 2.15) / (at.depth * Math.tan(p.fov / 2))) * l.height * 0.5;
-    this.options.events.onKey({ x: ((at.x + 1) / 2) * l.width, y: ((1 - at.y) / 2) * l.height, size, shown: !this.key.flying && at.depth > 0 });
+    this.options.events.onKey({ x: ((at.x + 1) / 2) * l.width, y: ((1 - at.y) / 2) * l.height, size, shown: !this.opening && !this.key.flying && at.depth > 0 });
   }
 
   /* ---------- losing the graphics chip, and leaving ---------- */
@@ -1104,7 +984,9 @@ export class Stage {
     canvas.removeEventListener("webglcontextrestored", this.onRestored);
     for (const t of this.shared.uPicture.value as Texture[]) t.dispose();
     this.pins.dispose();
+    this.cable.dispose();
     this.cap.dispose();
+    this.picture.dispose();
     this.renderer.dispose();
   }
 }

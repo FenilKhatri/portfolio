@@ -16,10 +16,10 @@ function useHere(id: StopId) {
 }
 
 /** A row that lights up when the key reaches it, and takes you there when you press it. */
-function Row({ id, title, aside, children, open }: { id: StopId; title: string; aside?: string; children: ReactNode; /** "always" gives way to "here" where there is little height */ open: "always" | "here" }) {
+function Row({ id, title, aside, children, open, last }: { id: StopId; title: string; aside?: string; children: ReactNode; /** "always" gives way to "here" where there is little height */ open: "always" | "here"; last?: boolean }) {
   const here = useHere(id);
   return (
-    <li className="bit">
+    <li className={last ? "bit last" : "bit"}>
       <div data-on={here} className="turn">
       <button type="button" onClick={() => goToStop(id)} aria-current={here ? "step" : undefined} className="group flex w-full cursor-pointer items-baseline gap-3 rounded-md py-1 text-left wide:py-1.5 low:py-1">
         <span aria-hidden="true" data-on={here} className="lamp shrink-0" />
@@ -44,10 +44,10 @@ export function Stack() {
       <div data-frame className="frame" />
       <div data-text className="text">
         <Wave stops={ids}>
-          <Headline id="stack-title" lines={["Behind the button"]} className={title} />
+          <Headline id="stack-title" lines={["Layer by layer"]} className={title} />
           <ul className="mt-3 flex flex-col gap-1.5 wide:mt-7 wide:gap-3 low:mt-3 low:gap-0.5">
-            {layers.map((l) => (
-              <Row key={l.id} id={l.id} title={l.name} aside={l.role} open="always">
+            {layers.map((l, i) => (
+              <Row key={l.id} id={l.id} title={l.name} aside={l.role} open="always" last={i === layers.length - 1}>
                 {l.tools}
               </Row>
             ))}
@@ -70,7 +70,7 @@ export function Method() {
           <ol className="mt-3 flex flex-col gap-1.5 wide:mt-7 wide:gap-2.5 low:mt-3 low:gap-0.5">
             {principles.map((p) => (
               <Row key={p.id} id={p.id} title={p.title} open="here">
-                <p className="pb-2">{p.body}</p>
+                <p className="pb-2 text-pretty wide:max-w-[21rem]">{p.body}</p>
               </Row>
             ))}
           </ol>
@@ -97,7 +97,7 @@ export function Path() {
               </Row>
             ))}
           </ol>
-          <p className="bit mt-3 text-[0.9375rem] leading-snug text-mist small:hidden wide:mt-6 wide:max-w-[26rem] low:hidden">{education}</p>
+          <p className="bit last mt-3 text-pretty text-[0.9375rem] leading-snug text-mist small:hidden wide:mt-6 wide:max-w-[21rem] low:hidden">{education}</p>
         </Wave>
       </div>
     </Pinned>

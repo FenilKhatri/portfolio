@@ -125,6 +125,28 @@ export class Board {
     return this.busy === 0 && !this.front && !this.ripples.length && !this.signals.length && this.pointer.amount < 0.004 && this.pointer.wanted < 0.004;
   }
 
+  /** A wave is on its way across the board. */
+  get waving() {
+    return this.front !== null || this.ripples.length > 0;
+  }
+
+  /** Height of the pin at a place, or very low where there is none. */
+  at(x: number, z: number) {
+    const i = cellAt(this.grid, x, z);
+    return i < 0 ? -9 : this.drawn[i];
+  }
+
+  /** Lights the gap around one pin, by its number. */
+  touch(i: number, amount: number) {
+    this.glow(i, amount);
+  }
+
+  /** Lights the gap around the pin at a place. */
+  light(x: number, z: number, amount: number) {
+    const i = cellAt(this.grid, x, z);
+    if (i >= 0) this.glow(i, amount);
+  }
+
   /** Sends a new formation out from a point. With `instant`, the board simply is the new shape. */
   form(to: Formation, x: number, z: number, opts: { speed?: number; instant?: boolean } = {}) {
     this.current = to;

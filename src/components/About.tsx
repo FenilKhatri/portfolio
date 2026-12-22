@@ -17,7 +17,7 @@ export default function About() {
               {p}
             </p>
           ))}
-          <div className="bit mt-5 flex items-center gap-6 wide:mt-8 low:mt-4">
+          <div className="bit last mt-5 flex flex-wrap items-center gap-x-6 gap-y-1 wide:mt-8 low:mt-4">
             <a href={person.resume} target="_blank" rel="noreferrer" className="cap cap-main">
               Open my résumé
             </a>

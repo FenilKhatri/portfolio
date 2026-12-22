@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { ElementType } from "react";
+import type { CSSProperties, ElementType } from "react";
 
 /** Splits into letters but keeps "tt" together, so the two can share one crossbar. */
 const pieces = (word: string) => word.match(/tt|./gu) ?? [];
@@ -52,6 +52,7 @@ export default function Headline({ as: Tag = "h2", lines, id, className = "" }: 
   }, []);
 
   const text = lines.join(" ");
+  let n = 0;
   return (
     <Tag ref={ref} id={id} className={`display ${className}`}>
       <span className="sr-only">{text}</span>
@@ -61,7 +62,7 @@ export default function Headline({ as: Tag = "h2", lines, id, className = "" }: 
             {line.split(" ").map((word, w) => (
               <span key={w}>
                 {w > 0 && " "}
-                <span className="rise inline-block whitespace-nowrap">
+                <span className="rise inline-block whitespace-nowrap" style={{ "--n": n++ } as CSSProperties}>
                   {pieces(word).map((p, k) => (
                     <span key={k} className="letter">
                       {glyph(p)}

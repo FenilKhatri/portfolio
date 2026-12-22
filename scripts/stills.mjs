@@ -35,6 +35,8 @@ for (const shape of shapes) {
   await page.evaluate(() => stage.pause());
   await page.waitForFunction(() => stage.loaded.every(Boolean), null, { timeout: 60_000 });
   await page.evaluate((ratio) => {
+    stage.skip(); // the film
+    stage.advance(3);
     stage.fixScale(ratio);
     stage.invites = 0; // the opening key doesn't call for attention here
   }, shape.ratio);
@@ -50,7 +52,7 @@ for (const shape of shapes) {
         stage.scroll(mark.at);
         stage.advance(7); // until everything has come to rest
         stage.setLabel(stage.labelFor(stage.stop));
-        stage.advance(0.02);
+        stage.advance(0.02, true);
         return stage.renderer.domElement.toDataURL("image/png");
       }, id);
       const file = `${id}-${shape.name}-${light}.webp`;

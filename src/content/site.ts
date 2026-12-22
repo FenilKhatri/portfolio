@@ -2,7 +2,7 @@ export const site = {
   url: "https://fenil-khatri.vercel.app",
   title: "Fenil Khatri | MERN Stack Developer in Surat, India",
   description:
-    "Fenil Khatri is a full-stack developer in Surat, India. He builds web products end to end with React, Next.js, Node.js and MongoDB: the button, and everything behind it.",
+    "Fenil Khatri is a full-stack developer in Surat, India. He turns ideas into live web products with React, Next.js, Node.js and MongoDB, from the first screen to the database.",
 };
 
 export const person = {
@@ -17,16 +17,16 @@ export const person = {
 };
 
 export const sections = [
-  { id: "work", label: "Work" },
-  { id: "stack", label: "Stack" },
-  { id: "about", label: "About" },
-  { id: "path", label: "Path" },
-  { id: "contact", label: "Contact" },
+  { id: "work", label: "Work", hint: "Three products, live" },
+  { id: "stack", label: "Stack", hint: "What I build with" },
+  { id: "about", label: "About", hint: "Who I am, how I work" },
+  { id: "path", label: "Path", hint: "Where I’ve worked" },
+  { id: "contact", label: "Contact", hint: "Write to me" },
 ] as const;
 
 export const hero = {
   /** line breaks for wide screens; narrow ones wrap on their own */
-  headline: ["Fenil Khatri builds", "the button and", "everything behind it."],
+  headline: ["Fenil Khatri turns", "ideas into", "live products."],
   intro: "Full-stack developer in Surat, India, working at Upmetrics Solution. React and Next.js in front, Node.js and MongoDB behind.",
 };
 

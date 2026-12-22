@@ -54,7 +54,7 @@
   --dim: 0.72; /* list items that wait their turn */
 
   --pad: max(clamp(1.15rem, 3.3vw, 4rem), env(safe-area-inset-left), env(safe-area-inset-right));
-  --bar: 4.5rem;
+  --bar: 1.6rem; /* room kept free at the foot of an upright screen */
   color-scheme: dark;
   --relight: --ink 0.5s ease, --mist 0.5s ease, --pin 0.5s ease, --pin-side 0.5s ease;
 }
@@ -254,7 +254,7 @@ header, #top, #contact, .wave[data-on="true"] {
 /* upright: the text gets the room it needs and the subject takes the rest */
 .panel {
   --head: 3.7rem;
-  --subject: clamp(28svh, 100svh - var(--head) - var(--bar) - 20.5rem, 45svh);
+  --subject: clamp(28svh, 100svh - var(--head) - var(--bar) - 22.5rem, 48svh);
 }
 .frame {
   position: absolute;
@@ -266,6 +266,8 @@ header, #top, #contact, .wave[data-on="true"] {
   z-index: 2;
   inset: calc(var(--head) + var(--subject) + 1.2svh) var(--pad) var(--bar);
 }
+/* the last lines of a text leave the corner to the key back to the top */
+.last { padding-right: 4.1rem; }
 
 @variant wide {
   :root { --bar: 0rem; }
@@ -277,14 +279,227 @@ header, #top, #contact, .wave[data-on="true"] {
   }
   .panel[data-side="right"] .frame { inset: 5rem 37vw 1.75rem 2.5vw; }
   .panel[data-side="right"] .text { inset: 50% var(--pad) auto auto; }
+  .last { padding-right: 0; }
 }
 
 @variant low {
   .frame { inset: 3.4rem 1vw 0.6rem 46vw; }
   .text { inset: 3.8rem auto auto var(--pad); width: 41vw; transform: none; }
   .panel[data-side="right"] .frame { inset: 3.4rem 46vw 0.6rem 1vw; }
-  .panel[data-side="right"] .text { inset: 3.8rem var(--pad) auto auto; }
+  .panel[data-side="right"] .text { inset: 3.8rem calc(var(--pad) + 3.9rem) auto auto; width: 39vw; }
 }
+
+/* ---------- the opening ---------- */
+
+/*
+ * The curtain is part of the page as it arrives, so nothing flashes by before the film. Whatever
+ * happens to the scripts, it lifts by itself after a while.
+ */
+.curtain {
+  --bars: 9svh;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  color: #f4f2ff;
+  pointer-events: none;
+  animation: lift 0.4s 14s forwards;
+}
+@variant wide {
+  .curtain { --bars: max(3.4rem, (100svh - 100vw / 2.39) / 2); }
+}
+@keyframes lift { to { opacity: 0; visibility: hidden; } }
+.curtain-dark {
+  position: absolute;
+  inset: 0;
+  background: #050822;
+  transition: opacity 0.35s ease;
+}
+.curtain-key {
+  --unit: min(4.6rem, 16vw);
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  width: var(--unit);
+  height: var(--unit);
+  border-radius: 24%;
+  background: #ffb285;
+  box-shadow: 0 0 calc(var(--unit) * 0.9) calc(var(--unit) * 0.1) rgb(255 138 84 / 0.55);
+  font-family: var(--font-key);
+  font-weight: 700;
+  font-size: calc(var(--unit) * 0.62);
+  line-height: 1;
+  color: #141b57;
+  animation: wait 1.5s ease-in-out infinite alternate;
+  transition: opacity 0.18s ease;
+}
+.curtain-key span { grid-area: 1 / 1; opacity: 0; }
+@keyframes wait { from { opacity: 0.35; scale: 0.42; } to { opacity: 1; scale: 0.56; } }
+.curtain-bar {
+  position: absolute;
+  inset-inline: 0;
+  height: var(--bars);
+  background: #02030f;
+  transition: transform 0.75s cubic-bezier(0.7, 0, 0.2, 1), visibility 0s 0.75s;
+}
+.curtain-bar button { pointer-events: auto; transition: opacity 0.3s ease; }
+.curtain-bar button:disabled { opacity: 0; }
+
+[data-scene="opening"]:not([data-stage="flat"]) :is(.curtain-dark, .curtain-key),
+[data-scene="open"] :is(.curtain-dark, .curtain-key) { opacity: 0; }
+[data-scene="opening"]:not([data-stage="flat"]) .curtain-key { animation: none; }
+[data-scene="open"] .curtain { animation: none; }
+[data-scene="open"] .curtain-bar { visibility: hidden; }
+[data-scene="open"] .curtain-bar.top-0 { transform: translateY(-100%); }
+[data-scene="open"] .curtain-bar.bottom-0 { transform: translateY(100%); }
+[data-scene="open"] .curtain-key { animation: none; }
+
+/* without 3D the countdown plays on the one key, and the page comes out of it */
+[data-scene="opening"][data-stage="flat"] {
+  .curtain-key { animation: ready 0.3s ease forwards, through 0.75s 1.85s cubic-bezier(0.7, 0, 0.9, 0.5) forwards; }
+  .curtain-key span { animation: count 0.55s ease both; }
+  .curtain-key span:nth-child(1) { animation-delay: 0.2s; }
+  .curtain-key span:nth-child(2) { animation-delay: 0.75s; }
+  .curtain-key span:nth-child(3) { animation-delay: 1.3s; }
+}
+@keyframes ready { to { opacity: 1; scale: 1.35; } }
+@keyframes count { 0% { opacity: 0; translate: 0 -0.25em; } 18%, 82% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 0.2em; } }
+@keyframes through { to { scale: 46; opacity: 1; } }
+[data-scene="open"][data-stage="flat"] .curtain-key { scale: 46; transition: opacity 0.5s ease; }
+
+/* the page waits behind the film and comes up when it is over */
+[data-scene="open"] header > * { transition: opacity 0.5s ease 0.15s; }
+[data-scene="opening"] header > * { opacity: 0; pointer-events: none; }
+[data-scene="opening"] .arrive :is(.rise, .bit) { opacity: 0; transition: none; }
+[data-scene="opening"] .arrive .rise { transform: translateY(0.35em) scale(1.02, 0.1); }
+[data-scene="opening"] .arrive .bit { transform: translateY(1.2rem); }
+[data-scene="open"] .arrive .rise {
+  transform-origin: 50% 90%;
+  transition: opacity 0.2s ease calc(var(--n) * 70ms), transform 0.65s cubic-bezier(0.2, 1.5, 0.4, 1) calc(var(--n) * 70ms);
+}
+[data-scene="open"] .arrive .bit { transition: opacity 0.4s ease 0.45s, transform 0.6s cubic-bezier(0.2, 1.3, 0.4, 1) 0.45s; }
+
+/* ---------- the pointer ---------- */
+
+.cursor { display: none; }
+[data-cursor="on"] {
+  &, & *, & *::before { cursor: none !important; }
+  .cursor { display: block; }
+}
+.cursor-key,
+.cursor-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  pointer-events: none;
+}
+.cursor-key { width: 0; height: 0; }
+.cursor-key span {
+  position: absolute;
+  left: -0.6rem;
+  top: -0.68rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 0.38rem;
+  background: radial-gradient(90% 100% at 40% 10%, #ffd3b5, #ffa877 80%);
+  box-shadow: 0 0.26rem 0 #e85f22, 0 0.55rem 0.7rem -0.1rem rgb(5 8 40 / 0.55), 0 0 0 1px rgb(20 27 87 / 0.18);
+  transition: transform 0.22s cubic-bezier(0.2, 2.2, 0.4, 1), box-shadow 0.22s cubic-bezier(0.2, 2.2, 0.4, 1), scale 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+[data-pressed] .cursor-key span { transform: translateY(0.24rem); box-shadow: 0 0.02rem 0 #e85f22, 0 0.12rem 0.25rem rgb(5 8 40 / 0.5); transition-duration: 0.06s; }
+[data-pointing="control"] .cursor-key span { scale: 0.5; }
+[data-pointing="key"] .cursor-key span { scale: 0.8; }
+.cursor-key[data-dark="true"] span {
+  background: radial-gradient(90% 100% at 40% 10%, #3d49a8, #1d2670 80%);
+  box-shadow: 0 0.26rem 0 #0b1040, 0 0.55rem 0.7rem -0.1rem rgb(5 8 40 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.2);
+}
+[data-pressed] .cursor-key[data-dark="true"] span { box-shadow: 0 0.02rem 0 #0b1040, 0 0.12rem 0.25rem rgb(5 8 40 / 0.5); }
+.cursor-ring {
+  border: 2px solid var(--cap);
+  opacity: 0;
+  scale: 1.12;
+  transition: opacity 0.16s ease, scale 0.32s cubic-bezier(0.2, 1.7, 0.4, 1);
+}
+[data-lights="on"] .cursor-ring { border-color: #e85f22; }
+[data-pointing="control"] .cursor-ring { opacity: 1; scale: 1; }
+[data-pressed][data-pointing="control"] .cursor-ring { scale: 0.97; transition-duration: 0.08s; }
+
+/* ---------- back to the top ---------- */
+
+.top-key {
+  position: fixed;
+  right: max(var(--pad), 1rem);
+  bottom: max(1.15rem, env(safe-area-inset-bottom));
+  z-index: 10;
+  width: 3.1rem;
+  min-height: 3.1rem;
+  padding: 0;
+  border-radius: 1rem;
+}
+.top-key[data-on="false"] {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(1.4rem);
+  transition: opacity 0.2s ease, transform 0.25s ease-in, visibility 0s 0.25s;
+}
+.top-key-light {
+  position: absolute;
+  inset: -0.42rem;
+  overflow: visible;
+}
+.top-key-light rect {
+  fill: none;
+  stroke: var(--cap);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+[data-lights="on"] .top-key-light rect { stroke: #f26a2c; }
+
+/* ---------- the menu on upright screens ---------- */
+
+.menu {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  flex-direction: column;
+  gap: 1.1rem;
+  padding: max(0.9rem, env(safe-area-inset-top)) var(--pad) max(1.3rem, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  color: var(--ink);
+  background: linear-gradient(#0b1040, #28328c);
+}
+.menu[open] { display: flex; animation: open 0.3s ease; }
+[data-lights="on"] .menu { background: linear-gradient(#b4c2f5, #e4e9fb); }
+@keyframes open { from { opacity: 0; } }
+.menu-keys {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1.15fr 1fr 1fr;
+  gap: 0.85rem;
+  min-height: 21rem;
+}
+.menu-key {
+  --travel: 0.5rem;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  padding: 1.1rem 1.15rem;
+  border-radius: 1.5rem;
+  white-space: normal;
+}
+.menu-key:first-child { grid-column: span 2; }
+.menu-hint { font-family: var(--font-text); font-weight: 400; font-size: 0.9375rem; letter-spacing: 0; line-height: 1.25; opacity: 0.86; }
+.menu[open] .menu-key { animation: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) calc(var(--n) * 45ms + 40ms) backwards; }
+@keyframes pop { from { opacity: 0; transform: translateY(1.6rem) scale(0.94); } }
 
 /* ---------- stills, where there is no 3D ---------- */
 
@@ -386,11 +601,12 @@ header, #top, #contact, .wave[data-on="true"] {
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .curtain:not([data-stage="pending"] *) { display: none; }
 }
 
 /* On paper there is no stage: every section in full, one after the other. The page's noscript styles do the same. */
 @media print {
-  .stage-canvas, .the-key, header, .frame, .sky { display: none !important; }
+  .stage-canvas, .the-key, header, .frame, .sky, .curtain, .cursor { display: none !important; }
   .pinned, .panel, section { height: auto !important; margin: 0 !important; }
   .panel, .text { position: static !important; overflow: visible; }
   .text { width: auto !important; transform: none !important; padding: 1.5rem 0; }

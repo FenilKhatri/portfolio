@@ -95,7 +95,7 @@ const vertex = /* glsl */ `
   uniform float uReady[4];     // how far each picture has faded in since it loaded
   uniform vec4 uFrame[4];      // world rect of each picture: x, z, 1 / width, 1 / depth
   uniform vec3 uPinCol[2];
-  uniform vec3 uGlow[2];
+  uniform mediump vec3 uGlow[2];
   uniform float uCalm;         // dims the board when something on it matters more
   uniform vec4 uKey;           // centre xyz, half size
   uniform vec3 uKeyCol;
@@ -194,7 +194,7 @@ const vertex = /* glsl */ `
     vPin = vec3(float(slot), shown, glow);
 
     vNormal = N;
-    vView = cameraPosition - w;
+    vView = normalize(cameraPosition - w);
     vLocal = mix(position.xz, square, shown);
     // tops look up their own shade; a side looks up how much sun reaches the pin in front of it
     vec2 inside = clamp(vLocal, vec2(-0.5 + uInset), vec2(0.5 - uInset));
@@ -208,13 +208,13 @@ const vertex = /* glsl */ `
 `;
 
 const fragment = /* glsl */ `
-  precision highp float;
+  precision mediump float;   // colours do with half; phones are twice as fast then
   precision highp int;
   in vec3 vNormal;
   in vec3 vView;
   in vec2 vLocal;
-  in vec2 vMap;
-  in vec2 vPicture;
+  in highp vec2 vMap;
+  in highp vec2 vPicture;
   in vec3 vAmbient;
   in vec3 vSun;
   in vec3 vLamp;
@@ -224,11 +224,11 @@ const fragment = /* glsl */ `
   in vec3 vPin;
   uniform sampler2D uShade;    // r how much sun reaches a top, g contact shade from taller neighbours
   uniform sampler2D uPicture[4];
-  uniform vec3 uGlow[2];
+  uniform mediump vec3 uGlow[2];
   out vec4 outColor;
   ${lightGLSL}
 
-  vec3 picture(int slot, vec2 dx, vec2 dy) {
+  vec3 picture(int slot, highp vec2 dx, highp vec2 dy) {
     if (slot == 1) return textureGrad(uPicture[0], vPicture, dx, dy).rgb;
     if (slot == 2) return textureGrad(uPicture[1], vPicture, dx, dy).rgb;
     if (slot == 3) return textureGrad(uPicture[2], vPicture, dx, dy).rgb;
@@ -236,8 +236,9 @@ const fragment = /* glsl */ `
   }
 
   void main() {
-    vec2 dx = dFdx(vPicture);
-    vec2 dy = dFdy(vPicture);
+    // a little sharper than the books say: these are screenshots with small text
+    highp vec2 dx = dFdx(vPicture) * 0.72;
+    highp vec2 dy = dFdy(vPicture) * 0.72;
     vec2 map = texture(uShade, vMap).rg;
     vec3 N = normalize(vNormal);
     vec2 beside = abs(N.x) > abs(N.z) ? vBeside.xz : vBeside.yw;
@@ -305,15 +306,19 @@ const floorFragment = /* glsl */ `
   uniform sampler2D uInfo;
   uniform vec4 uGrid;
   uniform float uPitch;
-  uniform vec3 uGlow[2];
+  uniform mediump vec3 uGlow[2];
   out vec4 outColor;
   ${lightGLSL}
   void main() {
     float day = dayAt(vWorld.xz);
+    float fog = 1.0 - (1.0 - fogAt(vWorld, cameraPosition)) * (1.0 - quietAt(vClip.xy / vClip.w));
+    if (fog > 0.99) {
+      outColor = vec4(toScreen(mix(uFog[0], uFog[1], day)), 1.0);
+      return;
+    }
     ivec2 c = clamp(ivec2(floor((vWorld.xz - uGrid.zw) / uPitch)), ivec2(0), ivec2(uGrid.xy) - 1);
     float light = texelFetch(uInfo, c, 0).r;
     vec3 col = mix(uFloor[0] * 0.5, uFloor[1] * 0.95, day) + mix(uGlow[0], uGlow[1], day) * light * light * 4.4;
-    float fog = 1.0 - (1.0 - fogAt(vWorld, cameraPosition)) * (1.0 - quietAt(vClip.xy / vClip.w));
     outColor = vec4(toScreen(mix(film(col, day), mix(uFog[0], uFog[1], day), fog)), 1.0);
   }
 `;
@@ -391,9 +396,10 @@ export class Pins {
 
   /**
    * Picks the pins worth drawing from here, nearest row first, so that what stands in front hides the
-   * rest before it is shaded. `scale` is how many pixels one unit measures at a distance of one.
+   * rest before it is shaded. `scale` is how many pixels one unit measures at a distance of one, `quiet`
+   * the part of the screen, in clip space, where nothing of the board shows.
    */
-  cull(viewProjection: Matrix4, scale: number) {
+  cull(viewProjection: Matrix4, scale: number, quiet: Vector4 | null) {
     const { near, far } = this;
     const { grid, drawn: height } = this.board;
     const m = viewProjection.elements;
@@ -418,6 +424,7 @@ export class Pins {
         if (w < -slack || px < -w - room || px > w + room) continue;
         const py = m[1] * x + m[5] * y + m[9] * z + m[13];
         if (py > w + room + (y - FLOOR) * tall || py < -w - room) continue;
+        if (quiet && w > 0 && py < quiet.w * w && py > quiet.y * w && px > quiet.x * w && px < quiet.z * w) continue;
         if (w < roundTo) {
           na[n++] = c;
           na[n++] = r;

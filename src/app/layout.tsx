@@ -42,7 +42,7 @@ const jsonLd = {
 
 /** Without scripts nothing can pin, wave or fade, so the sections simply follow one another. */
 const plain = `
-.stage-canvas,.the-key,.frame{display:none!important}
+.stage-canvas,.the-key,.frame,.curtain,.cursor,.top-key{display:none!important}
 .pinned{height:auto!important;margin:0!important;padding:3rem 0}
 .panel{position:relative;height:auto;margin:0;overflow:visible}
 .text{position:relative;inset:auto!important;width:auto!important;transform:none!important;padding:0 var(--pad)}
@@ -52,7 +52,7 @@ const plain = `
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-stage="pending" className={`${anybody.variable} ${gothic.variable}`} suppressHydrationWarning>
+    <html lang="en" data-stage="pending" data-scene="curtain" className={`${anybody.variable} ${gothic.variable}`} suppressHydrationWarning>
       <body>
         <noscript>
           <style>{plain}</style>

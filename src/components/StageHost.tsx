@@ -5,8 +5,9 @@ import type { Box } from "@/stage/camera";
 import { moods } from "@/stage/mood";
 import { stopIndex, stops } from "@/stage/score";
 import type { StopId } from "@/stage/score";
-import type { Layout, Stage, Tier } from "@/stage/stage";
-import { connectStage, setLights, stageStore } from "@/stage/store";
+import type { Stage, Tier } from "@/stage/stage";
+import { connectStage, setLights, setScene, stageStore } from "@/stage/store";
+import type { Layout } from "@/stage/views";
 import KeyButton from "./KeyButton";
 import type { KeyPlace } from "./KeyButton";
 
@@ -30,6 +31,17 @@ function pickTier(): Tier | null {
   const small = window.matchMedia("(pointer: coarse)").matches || Math.min(window.innerWidth, window.innerHeight) < 600;
   const modest = (nav.hardwareConcurrency || 8) <= 4 || (nav.deviceMemory ?? 8) <= 4;
   return small || modest ? "lite" : "high";
+}
+
+/** Longest wait for the film, in ms. After that the page shows itself, and the 3D joins it when it is ready. */
+const PATIENCE = 6500;
+
+/** The film plays when the page is opened or reloaded, not on the way back to it or behind a link to a section. */
+function wantsOpening() {
+  const [entry] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  const kind = entry?.type ?? "navigate";
+  if (kind === "back_forward" || (kind === "navigate" && window.location.hash)) return false;
+  return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 const share = (r: DOMRect, left: number, top: number, w: number, h: number): Box => ({ x: (r.left - left) / w, y: (r.top - top) / h, w: r.width / w, h: r.height / h });
@@ -100,6 +112,30 @@ export default function StageHost() {
     let gone = false;
     const root = document.documentElement;
 
+    let film = wantsOpening();
+    const timers: number[] = [];
+    const later = (ms: number, act: () => void) => void timers.push(window.setTimeout(act, ms));
+    if (film) {
+      // it leads to the first screen, wherever the page was left
+      window.history.scrollRestoration = "manual";
+      if (window.location.hash) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      window.scrollTo({ top: 0, behavior: "instant" });
+      later(PATIENCE, () => {
+        if (stageStore.get().scene !== "curtain") return;
+        film = false;
+        setScene("open");
+      });
+    } else setScene("open");
+    // anything the visitor does cuts it short
+    const hurry = () => {
+      const { scene, mode } = stageStore.get();
+      if (scene === "open") return;
+      if (scene === "opening" && mode === "live") stage?.skip();
+      else if (scene === "opening") setScene("open");
+      else film = false;
+    };
+    for (const e of ["wheel", "touchmove", "keydown"] as const) window.addEventListener(e, hurry, { passive: true });
+
     // The sky is one element of its own. Colours set on the root would restyle the whole page on every frame.
     const paintSky = (top: string, haze: string, horizon: number) => {
       const s = sky.current?.style;
@@ -115,11 +151,15 @@ export default function StageHost() {
     };
     let undress = () => {};
     const flat = () => {
-      connectStage(null);
+      connectStage({ press() {}, release() {}, tap() {}, attend() {}, lights() {}, skip: hurry });
       root.dataset.stage = "flat";
       stageStore.set({ mode: "flat" });
       dress();
       undress = stageStore.subscribe(dress);
+      if (stageStore.get().scene === "open") return;
+      if (!film) return setScene("open");
+      setScene("opening");
+      later(2500, () => setScene("open"));
     };
 
     let layout = measure();
@@ -197,6 +237,7 @@ export default function StageHost() {
             onStep: (step) => stageStore.set({ step }),
             onLights: setLights,
             onKey: (place) => key.current?.place(place),
+            onReveal: () => setScene("open"),
             onSky: paintSky,
             onGone: () => {
               stage?.dispose();
@@ -213,8 +254,9 @@ export default function StageHost() {
           tap: () => stage?.tap(),
           attend: (x, y) => stage?.attend(x, y),
           lights: (on, from) => stage?.lights(on, from && toClip(from.x, from.y)),
+          skip: () => stage?.skip(),
         });
-        const able = await stage.start(window.scrollY);
+        const able = await stage.start(window.scrollY, () => film);
         if (gone) return;
         if (!able) {
           stage.dispose();
@@ -223,19 +265,22 @@ export default function StageHost() {
         }
         root.dataset.stage = "live";
         stageStore.set({ mode: "live" });
+        if (stageStore.get().scene === "curtain") setScene(stage.playing ? "opening" : "open");
         if (process.env.NODE_ENV === "development") Object.assign(window, { stage });
       } catch {
         stage = null;
         if (!gone) flat();
       }
     };
-    // let the page paint and settle first
-    const idle = window.requestIdleCallback ? window.requestIdleCallback(load, { timeout: 600 }) : window.setTimeout(load, 120);
+    // behind the curtain there is nothing to wait for; otherwise the page may paint and settle first
+    const idle = !film && "requestIdleCallback" in window ? window.requestIdleCallback(load, { timeout: 600 }) : window.setTimeout(load, film ? 0 : 120);
 
     return () => {
       gone = true;
-      if (window.cancelIdleCallback) window.cancelIdleCallback(idle as number);
-      else window.clearTimeout(idle as number);
+      window.cancelIdleCallback?.(idle);
+      window.clearTimeout(idle);
+      timers.forEach((t) => window.clearTimeout(t));
+      for (const e of ["wheel", "touchmove", "keydown"] as const) window.removeEventListener(e, hurry);
       watch.disconnect();
       window.removeEventListener("scroll", follow);
       window.removeEventListener("resize", onResize);
@@ -247,6 +292,7 @@ export default function StageHost() {
       stage?.dispose();
       root.dataset.stage = "pending";
       stageStore.set({ mode: "pending" });
+      setScene("curtain");
     };
   }, []);
 

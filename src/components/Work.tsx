@@ -42,7 +42,7 @@ function Case({ product }: { product: Product }) {
             Source code
           </a>
         </div>
-        <p className="bit mt-3 text-[0.9375rem] leading-snug text-mist small:hidden low:hidden wide:mt-6">{product.stack}</p>
+        <p className="bit last mt-3 text-pretty text-[0.9375rem] leading-snug text-mist small:hidden low:hidden wide:mt-6 wide:max-w-[21rem]">{product.stack}</p>
       </article>
     </Wave>
   );

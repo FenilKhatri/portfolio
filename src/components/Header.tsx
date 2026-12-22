@@ -3,6 +3,8 @@
 import { person, sections } from "@/content/site";
 import type { StopId } from "@/stage/score";
 import { stage, useStage } from "@/stage/store";
+import Menu from "./Menu";
+import TopKey from "./TopKey";
 
 /** Which section of the page a stop belongs to. */
 const sectionOf: Record<StopId, (typeof sections)[number]["id"] | ""> = {
@@ -56,7 +58,7 @@ function LightSwitch() {
   );
 }
 
-/** Name and light switch on top; the sections as a row of keys, in thumb's reach on phones. */
+/** Name, sections and light switch on top. Upright screens get the sections as a menu instead of a row. */
 export default function Header() {
   const here = useStage((s) => sectionOf[s.next]);
   return (
@@ -68,20 +70,19 @@ export default function Header() {
         <a href="#top" className="key-type pointer-events-auto py-2 text-[1.0625rem]">
           {person.name}
         </a>
-        <div className="pointer-events-auto">
+        <div className="pointer-events-auto flex gap-2.5">
           <LightSwitch />
+          <Menu here={here} />
         </div>
       </div>
-      <nav
-        aria-label="Sections"
-        className="fixed inset-x-0 bottom-0 z-10 flex justify-center gap-[1.6vw] px-2.5 pb-[max(0.55rem,env(safe-area-inset-bottom))] sm:gap-2 wide:inset-x-auto wide:top-[0.95rem] wide:right-[calc(var(--pad)+3.4rem)] wide:bottom-auto wide:px-0 wide:pb-0"
-      >
+      <nav aria-label="Sections" className="fixed top-[0.95rem] right-[calc(var(--pad)+3.4rem)] z-10 hidden gap-2 wide:flex">
         {sections.map((s) => (
-          <a key={s.id} href={`#${s.id}`} data-down={here === s.id} aria-current={here === s.id ? "true" : undefined} className="cap min-h-11 flex-auto px-0 text-[0.9375rem] [--travel:0.22rem] sm:flex-none sm:px-4 wide:min-h-10">
+          <a key={s.id} href={`#${s.id}`} data-down={here === s.id} aria-current={here === s.id ? "true" : undefined} className="cap min-h-10 px-4 text-[0.9375rem] [--travel:0.22rem]">
             {s.label}
           </a>
         ))}
       </nav>
+      <TopKey />
     </header>
   );
 }

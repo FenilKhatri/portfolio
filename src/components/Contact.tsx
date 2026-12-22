@@ -53,7 +53,7 @@ export default function Contact() {
             <CopyAddress />
           </div>
         </div>
-        <footer className="flex flex-col gap-1.5 wide:items-end wide:text-right">
+        <footer className="flex flex-col gap-1.5 wide:mr-[4.7rem] wide:items-end wide:text-right">
           <ul className="flex flex-wrap gap-x-4 gap-y-1 wide:max-w-[22rem] wide:justify-end low:max-w-[13rem]">
             {links.map(([label, href]) => (
               <li key={label}>

@@ -1,4 +1,4 @@
-/** Behind the button: the stack, from what people touch to how it reaches them. */
+/** The stack, layer by layer: from what people touch to how it reaches them. */
 export const layers = [
   { id: "interface", name: "Interface", role: "what people touch", tools: "React, Next.js, TypeScript, JavaScript, Tailwind CSS, Redux Toolkit, Framer Motion" },
   { id: "server", name: "Server", role: "what makes the decisions", tools: "Node.js, Express, REST APIs, JWT, OAuth, Razorpay" },
