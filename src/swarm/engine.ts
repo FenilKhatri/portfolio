@@ -118,6 +118,7 @@ export class Engine {
     const gl = options.canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "high-performance" });
     if (!gl) throw new Error("no WebGL");
     this.gl = gl;
+    if (options.still) this.lively = 0;
     this.pace = new Pace(options.lite ? 0.6 : 0.5);
     this.count = options.lite ? 15000 : 32000;
     this.bright = holdsLight(gl);

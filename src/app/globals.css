@@ -323,14 +323,20 @@ body {
   img { width: 100%; height: 100%; max-width: none; }
 }
 [data-mode="live"] :is(.portrait, .screen) img { opacity: 0; }
-.hero-text { position: relative; display: grid; gap: 0.7rem; }
+.hero-text {
+  position: relative;
+  display: grid;
+  gap: 0.7rem;
+  /* on a phone it stands on his arms, and has to be easy to read there */
+  &::before { content: ""; position: absolute; inset: -1.6rem calc(-1 * var(--pad)) -1.6rem; z-index: -1; background: linear-gradient(transparent, rgb(7 8 15 / 0.62) 4.4rem); @variant wide { content: none; } }
+}
 .hero-role { font-size: min(4rem, 13.4cqw); white-space: nowrap; span { color: var(--ember); } }
 .hero-index { display: none; }
 /* on a phone only its sign, in the free place beside his face */
 .dots-button {
   position: absolute;
   right: var(--pad);
-  top: calc(var(--header) + var(--cap) + 0.36 * var(--f));
+  top: calc(var(--header) + var(--cap) + 0.29 * var(--f));
   width: 3.25rem;
   min-height: 3.25rem;
   padding: 0;
@@ -385,7 +391,7 @@ body {
   position: relative;
   margin-top: 4.5rem;
   padding: calc(var(--cap) * 0.93) var(--pad) 0;
-  scroll-margin-top: calc(var(--header) * -0.4);
+  scroll-margin-top: 0.5rem;
   .giant { position: absolute; top: 0; left: var(--pad); }
 }
 #projects .project:first-of-type { margin-top: 3.2rem; }
@@ -487,7 +493,7 @@ body {
 /* ---------- experience ---------- */
 
 .jobs { position: relative; margin-top: 2.4rem; padding-inline: calc(var(--pad) + 3.6rem) var(--pad); }
-.path { --thread: 9%; --thread-wide: 10%; --thread-hold: 60%; position: absolute; left: calc(var(--pad) - 2.6rem); top: 0; bottom: 0; width: 7.4rem; }
+.path { --thread: 2.4%; --thread-wide: 3%; --thread-hold: 100%; position: absolute; left: calc(var(--pad) - 2.6rem); top: 0; bottom: 0; width: 7.4rem; }
 .jobs ol { display: grid; gap: 2.3rem; }
 .jobs li { position: relative; }
 .jobs i { position: absolute; top: 0; left: 0; height: 2.6rem; }
@@ -497,7 +503,7 @@ body {
 .jobs li:first-child h3 { color: var(--ember); }
 @variant wide {
   .jobs { margin-top: 4.5rem; padding-left: 0; padding-right: var(--pad); }
-  .path { --thread: 36%; left: calc(36cqw - 6rem); width: 12rem; }
+  .path { --thread: 36%; --thread-wide: 10%; --thread-hold: 60%; left: calc(36cqw - 6rem); width: 12rem; }
   .jobs ol { gap: 3.1rem; }
   .jobs li { display: grid; grid-template-columns: 36cqw 1fr; align-items: baseline; }
   .jobs h3 { grid-column: 2; padding-left: 4.4rem; font-size: 4.4rem; }
@@ -510,20 +516,20 @@ body {
 
 /* all of it fits on one screen, and it is the last thing on the page */
 .contact { position: relative; padding: var(--gap) var(--pad) 1.2rem; }
-.at { --thread: 60%; --thread-wide: 30%; --thread-hold: 20%; width: min(52cqw, 13rem); aspect-ratio: 1; margin: 0 auto 1.6rem; }
+.at { --thread: 8%; --thread-wide: 6%; --thread-hold: 85%; width: min(52cqw, 13rem); aspect-ratio: 1; margin: 0 auto 1.6rem; }
 .contact .title .lead { margin-top: 0.9rem; }
 .end { margin-top: 1rem; display: grid; gap: 1rem; justify-items: start; }
 .address { text-transform: none; font-size: min(5.6rem, (100cqw - 2 * var(--pad)) / 6.95); line-height: 1.12; transition: color 0.18s; &:hover { color: var(--ember); } }
 .links { display: flex; flex-wrap: wrap; gap: 0 1.15rem; }
 footer { display: flex; flex-wrap: wrap; gap: 0 1.8rem; align-items: center; margin-top: 1.2rem; padding-right: 4.4rem; color: var(--soft); font-size: 1rem; .link { font-weight: 500; } }
 @variant wide {
-  .contact { display: flex; flex-direction: column; min-height: 100svh; padding-top: calc(var(--header) + 3rem); margin-top: calc(var(--gap) - 3rem); }
-  .contact .title { h2 { font-size: min(12.4rem, 14.2cqw); } .lead { margin-top: 1.6rem; } }
-  .at { --thread: 62%; position: absolute; right: calc(var(--pad) + 2.5cqw); top: calc(var(--header) + 4rem); width: min(27rem, 29cqw); margin: 0; }
-  .end { margin-top: 1.8rem; gap: 1.5rem; }
-  .address { font-size: 7.2rem; }
+  .contact { display: flex; flex-direction: column; min-height: 100svh; padding-top: calc(var(--header) + 2.3rem); margin-top: calc(var(--gap) - 2.3rem); }
+  .contact .title { h2 { font-size: min(10.9rem, 14cqw); } .lead { margin-top: 1.3rem; } }
+  .at { --thread: 36%; position: absolute; right: calc(var(--pad) + 2.5cqw); top: calc(var(--header) + 3rem); width: min(26rem, 29cqw); margin: 0; }
+  .end { margin-top: 1.3rem; gap: 1.15rem; }
+  .address { font-size: 6.4rem; }
   .links { gap: 0 1.8rem; }
-  footer { margin-top: auto; padding-top: 1.5rem; }
+  footer { margin-top: auto; padding-top: 0.8rem; }
 }
 
 @variant low {

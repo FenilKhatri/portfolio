@@ -1,9 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="cap" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffc6a1"/><stop offset="1" stop-color="#ffab7b"/></linearGradient>
-    <linearGradient id="side" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff8a4a"/><stop offset="1" stop-color="#e2400c"/></linearGradient>
+    <radialGradient id="glow"><stop offset=".55" stop-color="#ff4a26" stop-opacity="0"/><stop offset=".86" stop-color="#ff4a26" stop-opacity=".55"/><stop offset="1" stop-color="#ff4a26" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffb27a"/><stop offset=".5" stop-color="#ff5a30"/><stop offset="1" stop-color="#e8320f"/></linearGradient>
   </defs>
-  <rect x="3" y="7" width="58" height="55" rx="16" fill="url(#side)"/>
-  <rect x="3" y="2" width="58" height="50" rx="16" fill="url(#cap)"/>
-  <path fill="#141b57" d="M20.5 42.4H29.39V31.8H43.35V26.19H29.39V18.34H44.7V12.4H20.5Z"/>
+  <rect width="64" height="64" rx="15" fill="#0b0910"/>
+  <circle cx="32" cy="32" r="31" fill="url(#glow)"/>
+  <circle cx="32" cy="32" r="25" fill="none" stroke="url(#ring)" stroke-width="5"/>
+  <path fill="#f6f2eb" d="M26.16 48.5V15.5H40.24V20.48H32.08V29.15H37.55V34.13H32.08V48.5Z"/>
 </svg>
