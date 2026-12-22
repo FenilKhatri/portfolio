@@ -30,9 +30,12 @@ export type Tier = "high" | "lite";
  */
 const FINEST: Record<Tier, { ratio: number; pixels: number }> = {
   high: { ratio: 1.6, pixels: 3.7e6 },
-  lite: { ratio: 1.5, pixels: 1.1e6 },
+  lite: { ratio: 2.2, pixels: 2e6 },
 };
-const COARSEST = 0.7;
+/** Below this the picture looks blurry, which is worse than a frame that comes late. Phone screens are finer, so they need more. */
+const COARSEST: Record<Tier, number> = { high: 1, lite: 1.75 };
+/** The test drawing is judged at this ratio. */
+const JUDGED = 0.7;
 /** A machine that needs longer than this for one frame, in ms, even drawn that coarsely, will never move smoothly. */
 const HOPELESS = 24;
 /** Screens faster than about 100 Hz get every second picture, unless a frame costs the graphics chip and the script less than this, in ms. */
@@ -279,7 +282,7 @@ export class Stage {
     // a busy scene, drawn before anyone is watching
     const busy = this.poses[Math.min(stopIndex("travelbharat"), this.poses.length - 1)];
     this.size(Math.min(1, this.finest));
-    if (this.measure(busy, 6) * Math.min(COARSEST, this.finest) ** 2 > HOPELESS) return false;
+    if (this.measure(busy, 6) * Math.min(JUDGED, this.finest) ** 2 > HOPELESS) return false;
     this.setPace();
     this.stop = this.wantedStop();
     this.setLabel(stops[this.stop].label);
@@ -347,7 +350,7 @@ export class Stage {
   private setPace() {
     const l = this.layoutNow;
     if (!l) return;
-    this.pace = new Pace(this.finest, COARSEST);
+    this.pace = new Pace(this.finest, COARSEST[this.options.tier]);
     if (this.cost) this.pace.start(this.cost * l.width * l.height);
     this.resize();
   }
