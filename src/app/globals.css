@@ -561,6 +561,13 @@ footer { display: flex; flex-wrap: wrap; gap: 0 1.8rem; align-items: center; mar
   .hero h1 { z-index: 0; }
   .hero-text, .hero-index { z-index: 1; }
 }
+/* CSS can't squeeze his name into the space beside him as the engine does, so it gets a little smaller instead: in League Gothic condensed FENIL is 1.01 em wide and KHATRI 1.35 em */
+@variant wide {
+  :root:not([data-mode="live"]) .hero {
+    .giant { font-size: min(var(--cap) / 0.735, (var(--at) - var(--pad) - 0.143 * var(--hh)) / 1.01, (100cqw - var(--at) - var(--pad) - 0.116 * var(--hh)) / 1.35); }
+  }
+}
+:root:not([data-mode="live"]) .hero-last { text-align: right; }
 /* the stage stays empty where only dots would be */
 [data-mode="flat"] :is(.stack, .head, .at) { display: none; }
 [data-mode="flat"] {
