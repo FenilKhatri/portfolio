@@ -5,7 +5,7 @@ import type { Program, Sheet } from "./gl.ts";
 import { Pace } from "./pace.ts";
 import { clamp, placeAt, plan as planRoute } from "./route.ts";
 import type { Leg } from "./route.ts";
-import { backFragment, blurFragment, boxVertex, dotsFragment, dotsVertex, hallFragment, photoFragment, screenFragment, sheetVertex, SPREAD, wordFragment } from "./shaders.ts";
+import { backFragment, blurFragment, boxVertex, dotsFragment, dotsVertex, gatherFragment, hallFragment, photoFragment, screenFragment, sheetVertex, SPREAD, wordFragment } from "./shaders.ts";
 import { head, letter, path, portrait, random, ring, screen, stack } from "./shapes.ts";
 import type { Bitmap, Shape } from "./shapes.ts";
 
@@ -33,6 +33,8 @@ export type Plan = {
   height: number;
   /** of the whole page */
   page: number;
+  /** how large everything is, 1 where the text has 16 px: dots grow with it */
+  unit: number;
   stops: StopPlan[];
   words: WordPlan[];
 };
@@ -57,7 +59,8 @@ export type Options = {
 const RGB = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const EMBER = "#ff4a26";
-const KIND = { portrait: 0, screen: 1, stack: 2, head: 0, path: 3, letter: 0 } as const;
+/** How much of a shape its dots cover on a laptop. Where they stand closer, on a small screen, they shine less. */
+const COVER = { portrait: 0.077, screen: 0, stack: 0.093, head: 0.086, path: 0, letter: 0.17 } as const;
 /** The piece of the photo that shows only his head: x, y, width, height. */
 export const HEAD = [0.2, 0, 0.6, 0.4] as const;
 /** The free dots and the plates come to rest when nobody has done anything for so many seconds. */
@@ -69,7 +72,7 @@ type Word = WordPlan & { ink: WebGLTexture; made: string; area: Box };
 /** Draws everything that lies behind the page's text: the hall, the giant words, the pictures and the swarm. */
 export class Engine {
   private readonly gl: WebGL2RenderingContext;
-  private readonly programs: Record<"dots" | "hall" | "back" | "word" | "photo" | "screen" | "blur", Program>;
+  private readonly programs: Record<"dots" | "hall" | "gather" | "back" | "word" | "photo" | "screen" | "blur", Program>;
   private readonly count: number;
   private readonly seeds: WebGLBuffer;
   private readonly circle: { place: WebGLBuffer; look: WebGLBuffer };
@@ -77,7 +80,7 @@ export class Engine {
   private readonly bare: WebGLVertexArrayObject;
   private readonly bright: boolean;
   private readonly sharp: { name: number; most: number } | null;
-  private sheets: { hall: Sheet; near: [Sheet, Sheet]; far: [Sheet, Sheet] } | null = null;
+  private sheets: { hall: Sheet; near: [Sheet, Sheet]; far: [Sheet, Sheet]; all: Sheet; glow: Sheet } | null = null;
 
   private plan: Plan | null = null;
   private legs: Leg[] = [];
@@ -123,6 +126,7 @@ export class Engine {
     this.programs = {
       dots: program(gl, dotsVertex, dotsFragment),
       hall: program(gl, sheetVertex, hallFragment),
+      gather: program(gl, sheetVertex, gatherFragment),
       back: program(gl, sheetVertex, backFragment),
       word: program(gl, boxVertex, wordFragment),
       photo: program(gl, boxVertex, photoFragment),
@@ -131,7 +135,7 @@ export class Engine {
     };
     for (const p of Object.values(this.programs)) {
       gl.useProgram(p.use);
-      Object.entries({ uHall: 0, uFrom: 0, uInk: 2, uPic: 2, uNear: 3, uFar: 4, uPicA: 5, uPicB: 6 }).forEach(([name, unit]) => p.at[name] && gl.uniform1i(p.at[name], unit));
+      Object.entries({ uHall: 0, uFrom: 0, uGlowing: 1, uInk: 2, uPic: 2, uNear: 3, uFar: 4, uPicA: 5, uPicB: 6 }).forEach(([name, unit]) => p.at[name] && gl.uniform1i(p.at[name], unit));
       if (p.at.uMore && p !== this.programs.dots) gl.uniform1f(p.at.uMore, 1);
     }
     const next = random(5);
@@ -286,10 +290,10 @@ export class Engine {
     const small = (by: number) => [Math.max(2, Math.round(plan.width / by)), Math.max(2, Math.round((plan.height + this.pad * 2) / by))] as const;
     const [near, far] = [small(4), small(11)];
     if (!this.sheets || this.sheets.near[0].w !== near[0] || this.sheets.near[0].h !== near[1]) {
-      if (this.sheets) [this.sheets.hall, ...this.sheets.near, ...this.sheets.far].forEach((s) => (gl.deleteFramebuffer(s.into), gl.deleteTexture(s.map)));
+      if (this.sheets) Object.values(this.sheets).flat().forEach((s) => (gl.deleteFramebuffer(s.into), gl.deleteTexture(s.map)));
       gl.activeTexture(gl.TEXTURE0);
       const make = (size: readonly [number, number]) => sheet(gl, size[0], size[1], this.bright);
-      this.sheets = { hall: make(small(8)), near: [make(near), make(near)], far: [make(far), make(far)] };
+      this.sheets = { hall: make(small(8)), near: [make(near), make(near)], far: [make(far), make(far)], all: make(near), glow: make(near) };
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
 
@@ -509,7 +513,7 @@ export class Engine {
     const needed = [Math.floor(this.at), Math.floor(this.at) + 1];
     const missing = [...needed, ...this.stops.keys()].find((i) => this.stops[i] && !this.stops[i].made);
     needed.forEach((i) => this.stops[i] && this.form(this.stops[i], i));
-    if (missing !== undefined && !this.film) this.form(this.stops[missing], missing);
+    if (missing !== undefined && (!this.film || !this.film.t)) this.form(this.stops[missing], missing);
     return busy;
   }
 
@@ -649,6 +653,7 @@ export class Engine {
           gl.uniform4f(at[`uShow${side}`], 0, 0, 0, 0);
           gl.uniform3f(at[`uLight${side}`], ...RGB(EMBER));
           gl.uniform4f(at[`uMore${side}`], 0, 0, 0, -1);
+          gl.uniform1f(at[`uShine${side}`], this.options.lite ? 0.8 : 0.7);
           return;
         }
         const s = this.stops[i];
@@ -656,6 +661,8 @@ export class Engine {
         gl.uniform4f(at[`uTurn${side}`], ...this.turn(i));
         gl.uniform4f(at[`uShow${side}`], this.front(i), ...hole(i));
         gl.uniform3f(at[`uLight${side}`], ...RGB(s.light));
+        const cover = (this.count * plan.unit * plan.unit) / (s.box.w * s.box.h);
+        gl.uniform1f(at[`uShine${side}`], COVER[s.kind] ? clamp(Math.pow(COVER[s.kind] / cover, 0.65), 0.4, 1.4) : 1);
         gl.uniform4f(at[`uMore${side}`], s.box.w / s.columns, s.kind === "head" ? 1 : 0, time * 0.16, this.lit.on > 0.02 && s.kind === "stack" ? this.lit.plate : -1);
         bind(side === "A" ? 5 : 6, s.map);
       };
@@ -668,7 +675,7 @@ export class Engine {
       gl.uniform1f(at.uBurst, counting ? 1 : 0);
       gl.uniform3f(at.uThread, ...b.thread);
       gl.uniform3f(at.uMouse, hand.x, hand.y + this.pad, hand.on * (counting ? 0 : 1));
-      gl.uniform2f(at.uPx, px, size);
+      gl.uniform3f(at.uPx, px, size, plan.unit);
       gl.uniform1f(at.uGain, gain);
       gl.uniform1f(at.uFill, this.film ? this.film.counted : 1);
       gl.uniform1f(at.uLoose, this.options.still ? 0 : 1);
@@ -721,12 +728,20 @@ export class Engine {
     blur(f1, f0, 0, 2);
 
     /* and now everything in full size */
-    into(null);
     bind(0, sheets.hall.map);
     bind(3, n0.map);
     bind(4, f0.map);
+    at = begin(this.programs.gather);
+    [sheets.glow, sheets.all].forEach((s, i) => {
+      into(s);
+      gl.uniform1f(at.uWith, i);
+      fill();
+    });
+    into(null);
     begin(this.programs.back);
+    bind(1, sheets.all.map);
     fill();
+    bind(1, sheets.glow.map);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
@@ -757,7 +772,10 @@ export class Engine {
       at = begin(this.programs.photo);
       bind(2, s.map);
       four(at.uBox, on(s.box));
-      gl.uniform2f(at.uTurn, 0, 0);
+      // his outline lies behind the middle of the shape, and turns with it
+      const [yaw, pitch] = this.turn(i);
+      gl.uniform2f(at.uTurn, yaw, pitch);
+      gl.uniform1f(at.uBehind, s.box.w * 0.14);
       const open = hole(i);
       const front = this.front(i);
       gl.uniform4f(at.uShow, front, ...open);

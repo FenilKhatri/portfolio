@@ -63,6 +63,7 @@ function measure(screen: HTMLElement): Plan {
     width,
     height: screen.offsetHeight,
     page: page.scrollHeight,
+    unit: parseFloat(getComputedStyle(page).fontSize) / 16,
     stops,
     words: [...document.querySelectorAll<HTMLElement>("[data-word]")].map((el) => ({
       text: el.textContent!.toUpperCase(),

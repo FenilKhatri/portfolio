@@ -57,11 +57,15 @@ vec3 seen(vec3 q, vec2 middle) { return vec3(middle + q.xy * uDeep / (uDeep - q.
 `;
 
 const light = `
-uniform sampler2D uNear, uFar; /* the light around everything bright, close to it and far from it */
+uniform sampler2D uGlowing; /* the light around everything bright */
 uniform vec2 uCanvas;
-float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))) - .5; }
-float dust(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453) - .5; }
-vec3 glow() { vec2 s = gl_FragCoord.xy / uCanvas; return texture(uNear, s).rgb * .8 + texture(uFar, s).rgb * .62; }
+/* film grain, which also hides the steps between dark colours */
+float dust(vec2 p) {
+  vec3 q = fract(p.xyx * .1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z) - .5;
+}
+vec3 glow() { return texture(uGlowing, gl_FragCoord.xy / uCanvas).rgb; }
 `;
 
 /* ---------- the swarm ---------- */
@@ -81,7 +85,8 @@ uniform float uTurned;   /* 1: the last dot goes first */
 uniform float uBurst;    /* 1: they fly apart on their way, 0: they pour from one to the other */
 uniform vec3 uThread;    /* where they pour through: x, width, how much they have to */
 uniform vec3 uMouse;     /* x, y, strength */
-uniform vec2 uPx;        /* canvas px per px, and how large a dot is */
+uniform vec3 uPx;        /* canvas px per px, how large a dot is on this sheet, and how large everything is */
+uniform float uShineA, uShineB; /* less where the dots stand close */
 uniform float uGain;
 uniform float uLoose;    /* how lively the free ones are */
 uniform float uFill;     /* how much of the ring is there while the page loads */
@@ -183,7 +188,7 @@ Seat take(vec4 a, vec4 look, vec4 box, vec4 turn, vec4 show, vec3 lit, vec4 more
   if (turn.w > .5) {
     s.colour = textureLod(pic, a.xy, 2.5).rgb;
     s.colour = s.colour * s.colour * 1.05 + s.colour * .1;
-    s.size = more.x * (.62 + .22 * aSeed.w);
+    s.size = more.x / uPx.z * (.62 + .22 * aSeed.w);
     s.alpha = here;
   } else {
     /* the photo ends at his arms, he does not */
@@ -203,6 +208,7 @@ void main() {
   float t = clamp((uOnWay - (order * .84 + aSeed.x * .16) * ${SPREAD}) / ${1 - SPREAD}, 0., 1.);
 
   Seat a = take(aA, aALook, uBoxA, uTurnA, uShowA, uLightA, uMoreA, uPicA);
+  a.alpha *= uShineA;
   if (uBurst > 0.) {
     vec2 c = aA.xy - .5;
     float round_ = fract(atan(c.x, -c.y) / 6.2831853 + 1.);
@@ -218,6 +224,7 @@ void main() {
   float way = 0.;
   if (t > 0.) {
     Seat b = take(aB, aBLook, uBoxB, uTurnB, uShowB, uLightB, uMoreB, uPicB);
+    b.alpha *= uShineB;
     float e = clamp((t - .06) / .88, 0., 1.);
     e = e * e * e * (e * (e * 6. - 15.) + 10.);
     way = sin(t * 3.14159265);
@@ -247,11 +254,17 @@ void main() {
     size *= clamp(1. + p.z / 1100., .55, 2.4);
   }
 
-  /* the pointer pushes them aside */
+  /* the pointer pushes the free ones aside; those that sit in their place only glow and tremble */
   vec2 d = p.xy - uMouse.xy;
   float push = exp(-dot(d, d) / 9000.) * uMouse.z;
-  p.xy += d / (length(d) + 8.) * push * 34. * (.5 + aSeed.w);
-  size *= 1. + push * .5;
+  float seated = (1. - way) * step(aALook.y, .5) * step(uBurst, .5);
+  vec3 shake = push > .02 ? field(vec3(aSeed.xy * 40., uTime * 1.6)) : vec3(0.);
+  p.xy += d / (length(d) + 8.) * push * mix(34. * (.5 + aSeed.w), 5., seated) + shake.xy * push * 3.5 * seated;
+  size *= 1. + push * .45;
+  /* where he is dark they glow, where he is bright they already do */
+  float dim = clamp(1. - aA.w * 1.7, 0., 1.) * seated * step(uTurnA.w, .1);
+  colour += vec3(.55, .16, .05) * push * dim;
+  alpha += push * .28 * dim * step(.01, a.alpha);
 
   /* a few are far out of focus, right in front of the viewer */
   float blur = step(.988, aSeed.z) * max(way, max(aALook.y, 0.) * .5);
@@ -260,7 +273,7 @@ void main() {
 
   vColour = colour * alpha * uGain;
   vSoft = blur;
-  gl_PointSize = max(1., size * uPx.y);
+  gl_PointSize = max(1., size * uPx.y * uPx.z);
   gl_Position = alpha < .004 ? vec4(2., 2., 2., 1.) : vec4(p.xy / uView * vec2(2., -2.) + vec2(-1., 1.), 0., 1.);
 }`;
 
@@ -289,12 +302,13 @@ uniform vec2 uView;
 uniform vec4 uBox;
 uniform vec2 uTurn;
 uniform float uMore;
+uniform float uBehind; /* how far behind the middle of the shape it stands, in px */
 out vec2 v;
 ${noise}
 ${seat}
 void main() {
   v = vec2(gl_VertexID & 1, float(gl_VertexID >> 1) * uMore);
-  vec3 q = turned(vec3((v - .5) * uBox.zw, 0.), uTurn);
+  vec3 q = turned(vec3((v - .5) * uBox.zw, -uBehind), uTurn);
   float w = (uDeep - q.z) / uDeep;
   vec2 p = uBox.xy + uBox.zw * .5 + q.xy / w;
   gl_Position = vec4((p / uView * vec2(2., -2.) + vec2(-1., 1.)) * w, 0., w);
@@ -338,16 +352,20 @@ void main() {
   o = vec4(max(c, 0.), 1.);
 }`;
 
-/** The hall in full size, with the light of everything bright on it. */
+/** The light around everything bright, near and far, alone or with the hall behind it. Together it is one picture to look up instead of three. */
+export const gatherFragment = `${head}
+in vec2 v;
+out vec4 o;
+uniform sampler2D uHall, uNear, uFar;
+uniform float uWith; /* 1: with the hall */
+void main() { o = vec4(texture(uHall, v).rgb * uWith + texture(uNear, v).rgb * .8 + texture(uFar, v).rgb * .62, 1.); }`;
+
+/** The hall in full size. */
 export const backFragment = `${head}
 in vec2 v;
 out vec4 o;
-uniform sampler2D uHall;
 ${light}
-void main() {
-  vec3 c = texture(uHall, v).rgb + glow();
-  o = vec4(c + dust(gl_FragCoord.xy) * .020 + grain(gl_FragCoord.xy) * .004, 1.);
-}`;
+void main() { o = vec4(glow() + dust(gl_FragCoord.xy) * .022, 1.); }`;
 
 /** A giant word: solid at the top, gone at the bottom. */
 export const wordFragment = `${head}
@@ -369,7 +387,7 @@ void main() {
   o = vec4((c + glow() * .5) * a, a);
 }`;
 
-/** He himself, lit in red from both sides. */
+/** He himself. The red light on him is already in the photo, see scripts/portrait.py. */
 export const photoFragment = `${head}
 in vec2 v;
 out vec4 o;
@@ -384,25 +402,9 @@ ${light}
 void main() {
   vec4 c = texture(uPic, v, -.6);
   if (c.a < .003) discard;
-  vec3 b = c.rgb / c.a;
-  float l = dot(b, vec3(.3, .59, .11));
-  b = pow(mix(b, vec3(l), .12), vec3(1.08)) * vec3(1.08, 1.08, 1.13);
-  /* which way his outline faces, and how close it is */
-  vec2 e = vec2(.016, .011);
-  vec2 g = vec2(textureLod(uPic, v - vec2(e.x, 0.), 4.2).a - textureLod(uPic, v + vec2(e.x, 0.), 4.2).a, textureLod(uPic, v - vec2(0., e.y), 4.2).a - textureLod(uPic, v + vec2(0., e.y), 4.2).a);
-  float edge = 1. - smoothstep(.50, .98, textureLod(uPic, v, 4.6).a);
-  vec2 n = g / (length(g) + .02);
-  float red = max(0., dot(n, normalize(vec2(-1., -.35)))) + max(0., dot(n, normalize(vec2(1., -.1)))) * .85;
-  b += vec3(1., .17, .05) * pow(red, 1.4) * edge * 1.15 * (.7 + l * 1.4);
-  b += vec3(.10, .13, .24) * max(0., -n.y) * edge * .8;
-  float fall = smoothstep(.94, .60, v.y);
-  b *= fall;
-  b += dust(floor(gl_FragCoord.xy)) * .045 * fall;
   /* behind the dots he is only a dark shape */
-  float w = uRest > .5 ? 1. : shown(v, uShow.x, uShow.yzw, uBox.w / uBox.z);
-  vec3 dark = (vec3(.030, .012, .014) + vec3(.35, .045, .015) * edge * .25) * fall;
-  float a = c.a * smoothstep(.97, .78, v.y);
-  o = vec4((mix(dark, b, w) + glow()) * a, a) * uDim;
+  if (uRest < .5) c.rgb = mix(vec3(.034, .014, .016) * c.a, c.rgb, shown(v, uShow.x, uShow.yzw, uBox.w / uBox.z));
+  o = vec4(c.rgb + (glow() + dust(gl_FragCoord.xy) * .045 * step(v.y, .8)) * c.a, c.a) * uDim;
 }`;
 
 /** A project on its screen, and its reflection on the ground. */
@@ -429,7 +431,8 @@ void main() {
   float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r;
   float a = clamp(.5 - d / max(fwidth(d), 1e-4), 0., 1.);
   if (ground) a = smoothstep(0., .05, p.x) * smoothstep(1., .95, p.x);
-  float w = uRest > .5 ? 1. : shown(p, uShow.x, uShow.yzw, uBox.w / uBox.z);
+  float w = 1.;
+  if (uRest < .5) w = shown(p, uShow.x, uShow.yzw, uBox.w / uBox.z);
   if (uOnly > 0.) {
     vec3 c = textureLod(uPic, p, 5.).rgb;
     o = vec4(ground ? vec3(0.) : c * c * uOnly * a * w, 0.);

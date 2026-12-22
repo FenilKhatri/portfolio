@@ -28,9 +28,11 @@ type Look = { tone?: number; rim?: number; free?: boolean; plate?: number };
 class Dots {
   private readonly place: Float32Array;
   private readonly look: Uint8Array;
+  private readonly count: number;
   private n = 0;
 
-  constructor(private readonly count: number) {
+  constructor(count: number) {
+    this.count = count;
     this.place = new Float32Array(count * 4);
     this.look = new Uint8Array(count * 4);
   }
