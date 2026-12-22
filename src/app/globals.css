@@ -1,251 +1,396 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
-/* Hero side-by-side layout: wide enough AND landscape. Must match WIDE_QUERY in Hero.tsx. */
-@custom-variant hero-wide {
-  @media (min-width: 64rem) and (min-aspect-ratio: 11/10) {
+/*
+ * Three layouts, chosen by shape rather than width alone.
+ * Upright (the default): the subject on top, text below, sections in thumb's reach at the bottom.
+ * wide: side by side, for anything wider than tall, phones held sideways included.
+ * low: wide, but with hardly any height.
+ * small: an upright panel with little height. It asks the panel, not the screen, because a phone's
+ * screen height changes whenever the browser's bars slide away.
+ */
+@custom-variant wide {
+  @media (min-aspect-ratio: 1/1) and (min-width: 50rem), (min-aspect-ratio: 1/1) and (max-height: 38rem) {
+    @slot;
+  }
+}
+@custom-variant low {
+  @media (min-aspect-ratio: 1/1) and (max-height: 38rem) {
+    @slot;
+  }
+}
+@custom-variant small {
+  @container panel (orientation: portrait) and (max-height: 735px) {
     @slot;
   }
 }
 
-:root {
-  --background: #fafaf8;
-  --foreground: #111111;
-
-  --card: #ffffff;
-  --muted: #71717a;
-  --border: #e4e4e7;
-
-  --accent: #2563eb;
-
-  --font-heading: var(--font-geist);
-  --font-body: var(--font-geist);
-  --font-code: var(--font-jetbrains);
-}
-
-.dark {
-  --background: #0a0a0a;
-  --foreground: #f5f5f5;
-
-  --card: #111111;
-  --muted: #a1a1aa;
-  --border: #27272a;
-
-  --accent: #ff6b00;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-
-  --color-card: var(--card);
-  --color-muted: var(--muted);
-  --color-border: var(--border);
-
-  --color-accent: var(--accent);
-
-  --font-heading: var(--font-heading);
-  --font-body: var(--font-body);
+  --color-ink: var(--ink);
+  --color-mist: var(--mist);
+  --color-cap: var(--cap);
+  --color-cap-ink: var(--cap-ink);
+  --font-key: var(--font-anybody), "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-text: var(--font-gothic), system-ui, sans-serif;
 }
 
+/* Registered, so the light switch can fade every colour on the page at once. */
+@property --ink { syntax: "<color>"; inherits: true; initial-value: #f4f2ff; }
+@property --mist { syntax: "<color>"; inherits: true; initial-value: #bac2ef; }
+@property --pin { syntax: "<color>"; inherits: true; initial-value: #323d99; }
+@property --pin-side { syntax: "<color>"; inherits: true; initial-value: #141b57; }
+@property --sky { syntax: "<color>"; inherits: true; initial-value: #0b1040; }
+@property --haze { syntax: "<color>"; inherits: true; initial-value: #4650b8; }
+:root {
+  /* dusk */
+  --sky: #0b1040;
+  --haze: #4650b8;
+  --horizon: 50%;
+  --ink: #f4f2ff;
+  --mist: #bac2ef;
+  --pin: #323d99;
+  --pin-side: #141b57;
+  --cap: #ffb285;
+  --cap-side: #f26a2c;
+  --cap-ink: #141b57;
+  --dim: 0.72; /* list items that wait their turn */
+
+  --pad: max(clamp(1.15rem, 3.3vw, 4rem), env(safe-area-inset-left), env(safe-area-inset-right));
+  --bar: 4.5rem;
+  color-scheme: dark;
+  transition: --ink 0.8s ease, --mist 0.8s ease, --pin 0.8s ease, --pin-side 0.8s ease;
+}
+
+/* The stage paints the sky frame by frame. Without it, the sky changes once per section and has to ease over by itself. */
+:root[data-stage="flat"] {
+  transition: --ink 0.8s ease, --mist 0.8s ease, --pin 0.8s ease, --pin-side 0.8s ease, --sky 0.7s ease, --haze 0.7s ease;
+}
+
+:root[data-lights="on"] {
+  --sky: #b4c2f5;
+  --haze: #e4e9fb;
+  --ink: #141b57;
+  --mist: #48518c;
+  --pin: #ffffff;
+  --pin-side: #b9c3ea;
+  --dim: 0.89;
+  color-scheme: light;
+}
+
+/*
+ * Everything is sized in rem and the root follows the screen, so each layout scales as a whole.
+ * 100% is the visitor's own text size. Breakpoints are unaffected; media queries ignore this.
+ */
 html {
-  scroll-behavior: smooth;
-}
-
-.font-heading {
-  font-family: var(--font-heading);
-}
-
-.font-body {
-  font-family: var(--font-body);
-}
-
-.font-code {
-  font-family: var(--font-code);
+  background: var(--haze);
+  font-size: max(clamp(87.5%, 2.35svh, 100%), min(2.6vw, 175%));
+  @variant wide { font-size: clamp(100%, min(1.1111vw, 1.9753vh), 225%); }
+  @variant low { font-size: clamp(75%, 3.6svh, 100%); }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-body);
-}
-
-/*
- * Large screens: the layout is drawn for 1440 x 810+ and sized in rem, so it scales up as a
- * whole instead of sitting small in the middle. 16px (no change) up to 1440 wide; then it grows
- * with the screen, held back by the height so sticky sections still fit. Breakpoints are
- * unaffected (media queries always use the browser's default size).
- */
-html {
-  font-size: clamp(16px, min(1.1111vw, 1.9753vh), 36px);
-}
-
-/*
- * Page width: the screen minus a slim 1.25rem margin each side, as on the 1440 design, so big
- * screens use the full width. Never narrower than 87.5rem (laptops look the same), and capped at
- * 110rem so on ultra-wide monitors the case-study cards still fit the screen height.
- */
-:root {
-  --page-max: max(87.5rem, min(calc(100vw - 2.5rem), 110rem));
-}
-
-@utility max-w-page {
-  max-width: var(--page-max);
-}
-
-section {
-  scroll-margin-top: 5.3125rem;
-}
-
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-family: var(--font-heading);
-}
-
-@keyframes floating {
-  0% {
-    transform: translateY(0px);
-  }
-
-  50% {
-    transform: translateY(-10px);
-  }
-
-  100% {
-    transform: translateY(0px);
-  }
-}
-
-.floating-icon {
-  animation: floating 3s ease-in-out infinite;
-}
-
-@keyframes top-ring {
-  0% {
-    transform: translate(0, 0) scale(1);
-    opacity: 0.3;
-  }
-
-  50% {
-    transform: translate(-30px, -30px) scale(1.1);
-    opacity: 0.6;
-  }
-
-  100% {
-    transform: translate(0, 0) scale(1);
-    opacity: 0.3;
-  }
-}
-
-@keyframes bottom-ring {
-  0% {
-    transform: translate(0, 0) scale(1);
-    opacity: 0.3;
-  }
-
-  50% {
-    transform: translate(30px, 30px) scale(1.1);
-    opacity: 0.6;
-  }
-
-  100% {
-    transform: translate(0, 0) scale(1);
-    opacity: 0.3;
-  }
-}
-
-.floating-top-ring {
-  animation: top-ring 8s ease-in-out infinite;
-}
-
-.floating-bottom-ring {
-  animation: bottom-ring 8s ease-in-out infinite;
-}
-/* ---------- Redesign ---------- */
-@theme inline {
-  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
-}
-
-.rd {
-  --accent: #ff4a1c;
-  background: #0b0b0b;
-  color: #f2efea;
-  /* Nothing may widen the page on phones (fly-in animations, glows). `clip`, unlike `hidden`, keeps sticky sections working. */
+  min-height: 100svh;
   overflow-x: clip;
-  font-family: var(--font-inter-tight), "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-.rd .font-display,
-.font-display {
-  font-family: var(--font-geist), "Helvetica Neue", Arial, sans-serif;
-  font-weight: 500;
-  letter-spacing: -0.055em;
-}
-
-.rd .font-serif-i,
-.font-serif-i {
-  font-family: var(--font-instrument-serif), Georgia, serif;
-  font-style: italic;
-  font-weight: 400;
-  letter-spacing: -0.02em;
-}
-
-.grain::after {
+/* The sky. The 3D board stands in front of it, and big headlines stand in between. */
+body::before {
   content: "";
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto;
+  height: 100lvh;
+  z-index: -2;
+  background: linear-gradient(var(--sky), var(--haze) max(var(--horizon), 6%));
+}
+
+.stage-canvas {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 100lvh; /* phones: still covers the screen when the browser's bars slide away */
+  z-index: 1;
   pointer-events: none;
-  z-index: 60;
-  opacity: 0.06;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+[data-stage="live"] .stage-canvas { opacity: 1; }
+[data-stage="flat"] .stage-canvas { display: none; }
+
+::selection { background: var(--cap); color: var(--cap-ink); }
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+  border-radius: 0.4rem;
 }
 
-@media (pointer: fine) {
-  .rd.has-cursor, .rd.has-cursor a, .rd.has-cursor button { cursor: none; }
+@layer base {
+  p, li { text-wrap: pretty; }
 }
 
-html.lenis, html.lenis body { height: auto; }
-.lenis.lenis-smooth { scroll-behavior: auto !important; }
+@layer components {
+/* ---------- type ---------- */
 
-.rd ::selection {
-  background: #ff4a1c;
-  color: #0b0705;
+.display {
+  font-family: var(--font-key);
+  font-weight: 640;
+  font-stretch: 108%;
+  letter-spacing: -0.045em;
+  line-height: 0.94;
+  text-wrap: balance;
 }
 
-/* Liquid glass */
-.glass {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
-  -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(1.08);
-  backdrop-filter: blur(22px) saturate(190%) brightness(1.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+.key-type {
+  font-family: var(--font-key);
+  font-weight: 600;
+  font-stretch: 100%;
+  letter-spacing: -0.015em;
+}
+
+/* Letters give under the pointer and ride the wave when the big key lands. */
+.letter {
+  display: inline-block;
+  transform-origin: 50% 88%;
+  transition: transform 0.55s cubic-bezier(0.2, 1.9, 0.4, 1);
+}
+@media (hover: hover) {
+  .letter:hover {
+    transform: scale(1.06, 0.8);
+    transition: transform 0.09s ease-out;
+  }
+}
+
+.link {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.22em;
+  transition: text-decoration-color 0.2s;
+}
+.link:hover { text-decoration-color: currentColor; }
+
+/* ---------- keys you can press on the page ---------- */
+
+.cap {
+  --face: var(--pin);
+  --side: var(--pin-side);
+  --travel: 0.3rem;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.9rem;
+  padding: 0.1rem 1.15rem 0;
+  border-radius: 0.85rem;
+  font-family: var(--font-key);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: var(--ink);
+  background: radial-gradient(90% 120% at 50% 0%, color-mix(in srgb, #fff 13%, var(--face)), var(--face) 75%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-    inset 0 0 18px rgba(255, 255, 255, 0.05),
-    0 10px 40px -10px rgba(0, 0, 0, 0.6),
-    0 2px 8px rgba(0, 0, 0, 0.25);
+    0 var(--travel) 0 var(--side),
+    0 calc(var(--travel) + 0.5rem) 1rem -0.35rem rgb(5 8 40 / 0.45);
+  transform: translateY(calc(var(--travel) * -1));
+  transition: transform 0.28s cubic-bezier(0.2, 2.2, 0.4, 1), box-shadow 0.28s cubic-bezier(0.2, 2.2, 0.4, 1), background-color 0.3s;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
-.glass::before {
-  /* refractive rim: brighter top-left, fading bottom-right */
-  content: "";
+.cap:hover { transform: translateY(calc(var(--travel) * -0.72)); box-shadow: 0 calc(var(--travel) * 0.72) 0 var(--side), 0 calc(var(--travel) + 0.35rem) 0.8rem -0.35rem rgb(5 8 40 / 0.45); }
+.cap:active,
+.cap[data-down="true"] {
+  transform: translateY(0);
+  box-shadow: 0 0.03rem 0 var(--side), 0 0.15rem 0.35rem -0.1rem rgb(5 8 40 / 0.5);
+  transition-duration: 0.07s;
+  transition-timing-function: ease-out;
+}
+.cap:focus-visible { border-radius: 0.95rem; }
+
+.cap-main { --face: var(--cap); --side: var(--cap-side); color: var(--cap-ink); }
+
+/* the section you're in stays down, with the light on under it */
+.cap[data-down="true"] { --face: var(--cap); --side: var(--cap-side); color: var(--cap-ink); }
+
+.the-key {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 3;
+  border-radius: 24%;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+.the-key:focus-visible { outline-offset: 0.4rem; border-radius: 24%; }
+
+/* ---------- pinned sections ---------- */
+
+.pinned { position: relative; }
+/* starts while the panel before it is still in place */
+.pinned + .pinned { margin-top: -50svh; }
+#work + .pinned { margin-top: -35svh; }
+.panel {
+  position: sticky;
+  z-index: 2; /* sticky makes its own layer, so it has to say it's in front of the canvas */
+  top: 0;
+  height: 100svh;
+  container: panel / size;
+  margin-bottom: -100svh; /* takes no room, so it can stay put until its section has passed */
+  overflow: clip;
+  pointer-events: none; /* two panels can lie on top of each other; only text that shows takes clicks */
+}
+
+/* upright: the text gets the room it needs and the subject takes the rest */
+.panel {
+  --head: 3.7rem;
+  --subject: clamp(28svh, 100svh - var(--head) - var(--bar) - 20.5rem, 45svh);
+}
+.frame {
+  position: absolute;
+  inset: var(--head) 4vw auto;
+  height: var(--subject);
+}
+.text {
+  position: absolute;
+  z-index: 2;
+  inset: calc(var(--head) + var(--subject) + 1.2svh) var(--pad) var(--bar);
+}
+
+@variant wide {
+  :root { --bar: 0rem; }
+  .frame { inset: 5rem 2.5vw 1.75rem 37vw; height: auto; }
+  .text {
+    inset: 50% auto auto var(--pad);
+    width: clamp(20rem, 31.5vw, 33rem);
+    transform: translateY(-47%);
+  }
+  .panel[data-side="right"] .frame { inset: 5rem 37vw 1.75rem 2.5vw; }
+  .panel[data-side="right"] .text { inset: 50% var(--pad) auto auto; }
+}
+
+@variant low {
+  .frame { inset: 3.4rem 1vw 0.6rem 46vw; }
+  .text { inset: 3.8rem auto auto var(--pad); width: 41vw; transform: none; }
+  .panel[data-side="right"] .frame { inset: 3.4rem 46vw 0.6rem 1vw; }
+  .panel[data-side="right"] .text { inset: 3.8rem var(--pad) auto auto; }
+}
+
+/* ---------- stills, where there is no 3D ---------- */
+
+/*
+ * A still keeps its shape. The middle of its subject (--at-x, --at-y, in percent of both picture and
+ * screen) stays where the stage would have put it, and its edges melt into the sky of the same colour.
+ */
+.still {
+  --shape: 390 / 700;
+  --at-x: var(--tall-x);
+  --at-y: var(--tall-y);
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.05) 40%, rgba(255, 255, 255, 0.02) 60%, rgba(255, 255, 255, 0.3));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
+  z-index: -1;
+  overflow: clip;
+  transition: opacity 0.6s ease;
 }
-.glass-chip {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 4px 14px -6px rgba(0, 0, 0, 0.5);
+.still img {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--at-x) var(--at-y);
+  mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent);
+}
+/* beside text the whole subject has to fit, so there it is contained rather than cropped */
+.still[data-fit="whole"] img {
+  inset: auto;
+  max-width: none;
+  width: min(100%, 100svh * (var(--shape)));
+  height: auto;
+  aspect-ratio: var(--shape);
+  left: var(--at-x);
+  top: var(--at-y);
+  translate: calc(-1 * var(--at-x)) calc(-1 * var(--at-y));
+  mask-image: linear-gradient(transparent, #000 12%, #000 90%, transparent), linear-gradient(90deg, transparent, #000 2.5%, #000 97.5%, transparent);
+  mask-composite: intersect;
+}
+@variant wide {
+  .still {
+    --shape: 1440 / 900;
+    --at-x: var(--wide-x);
+    --at-y: var(--wide-y);
+  }
 }
 
+/* ---------- text that travels with the wave ---------- */
+
+/*
+ * Letters and lines come up like pins when the wave from the big key reaches them. Each one gets its
+ * own delay (--d) from its distance to the key. Only opacity and transforms move, so the text keeps
+ * its pace even when the 3D is busy.
+ */
+[data-stage="live"] .wave .rise {
+  display: inline-block;
+  transform-origin: 50% 90%;
+  transition: opacity 0.16s ease var(--d, 0ms), transform 0.7s cubic-bezier(0.2, 1.7, 0.4, 1) var(--d, 0ms);
+}
+[data-stage="live"] .wave[data-on="false"] .rise {
+  opacity: 0;
+  transform: translateY(0.3em) scale(1.12, 0.1);
+  transition: opacity 0.12s ease var(--d, 0ms), transform 0.2s ease-in var(--d, 0ms);
+}
+[data-stage="live"] .wave .bit {
+  transition: opacity 0.35s ease var(--d, 0ms), transform 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) var(--d, 0ms);
+}
+[data-stage="live"] .wave[data-on="false"] .bit {
+  opacity: 0;
+  transform: translateY(1.1rem);
+  transition: opacity 0.16s ease var(--d, 0ms), transform 0s linear 0.5s;
+}
+[data-stage="flat"] .wave { transition: opacity 0.35s ease; }
+:is([data-stage="flat"], [data-stage="pending"]) .wave[data-on="false"] { opacity: 0; }
+.wave { pointer-events: auto; }
+.wave[data-on="false"] { pointer-events: none; }
+
+/* a list item that waits its turn */
+.turn { transition: opacity 0.45s ease; }
+.turn[data-on="false"] { opacity: var(--dim); }
+
+/* small square lights beside lists: the same pins as the board */
+.lamp {
+  display: inline-block;
+  width: 0.72em;
+  height: 0.72em;
+  border-radius: 0.2em;
+  background: var(--pin);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent);
+  transition: background-color 0.4s, box-shadow 0.4s;
+}
+[data-on="true"] > .lamp,
+.lamp[data-on="true"] {
+  background: var(--cap);
+  box-shadow: 0 0 0 0.16em color-mix(in srgb, var(--cap) 30%, transparent), 0 0 1em 0.1em color-mix(in srgb, var(--cap) 60%, transparent);
+}
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* On paper there is no stage: every section in full, one after the other. The page's noscript styles do the same. */
+@media print {
+  .stage-canvas, .the-key, header, .frame, body::before { display: none !important; }
+  .pinned, .panel, section { height: auto !important; margin: 0 !important; }
+  .panel, .text { position: static !important; overflow: visible; }
+  .text { width: auto !important; transform: none !important; padding: 1.5rem 0; }
+  .wave { opacity: 1 !important; grid-row: auto !important; margin-bottom: 1.5rem; }
+  .rise, .bit { opacity: 1 !important; transform: none !important; }
+  body { color: #000; }
+}
