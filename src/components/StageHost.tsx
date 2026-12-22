@@ -177,17 +177,16 @@ export default function StageHost() {
       try {
         const [{ Stage }] = await Promise.all([import("@/stage/stage"), document.fonts.ready]);
         if (gone) return;
-        const size = tier === "lite" ? "-small" : "";
         stage = new Stage({
           canvas: el,
           tier,
           still,
           font: getComputedStyle(root).getPropertyValue("--font-key").trim() || "sans-serif",
           pictures: {
-            travelbharat: `/stage/travelbharat${size}.webp`,
-            eldernest: `/stage/eldernest${size}.webp`,
-            freshmart: `/stage/freshmart${size}.webp`,
-            portrait: `/stage/portrait${size}.webp`,
+            travelbharat: `/stage/travelbharat.webp`,
+            eldernest: `/stage/eldernest.webp`,
+            freshmart: `/stage/freshmart.webp`,
+            portrait: `/stage/portrait.webp`,
             depth: "/stage/portrait-depth.png",
           },
           events: {
