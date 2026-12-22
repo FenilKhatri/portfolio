@@ -6,11 +6,8 @@ import type { Box, Engine, Plan, StopPlan } from "@/swarm/engine";
 import type { Bitmap } from "@/swarm/shapes";
 import { film, store } from "@/swarm/store";
 
-type NavigatorExtras = Navigator & { connection?: { saveData?: boolean } };
-
 /** Whether there is a graphics chip to draw with. Asked before loading the engine, so nobody downloads it for nothing. */
 function hasGraphics() {
-  if ((navigator as NavigatorExtras).connection?.saveData) return false;
   try {
     const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
     gl?.getExtension("WEBGL_lose_context")?.loseContext();

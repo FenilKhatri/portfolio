@@ -52,7 +52,7 @@ Then `src/swarm` draws it on one canvas that lies behind the page and scrolls wi
 ## When it can't be drawn
 
 - Reduced motion: no opening, no flights, nothing moves by itself.
-- No WebGL, software rendering or data saver: the engine isn't downloaded. CSS shows the photo, the words and the pictures as they are.
+- No WebGL, or only a slow stand-in for it: the engine isn't downloaded. CSS shows the photo, the words and the pictures as they are.
 - No JavaScript: the same, as plain sections.
 
 ## Fonts

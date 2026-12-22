@@ -101,6 +101,8 @@ export class Engine {
   private y = 0;
   /** which shape the swarm is, and how far on the way to the next */
   at = 0;
+  /** it has jumped to another section, and takes its time to arrive there */
+  private hop = false;
   private time = 0;
   private lively = 1;
   private pointer = { x: 0, y: 0, there: false, moved: 99 };
@@ -479,7 +481,15 @@ export class Engine {
     const place = placeAt(this.legs, this.y);
     // without flights a shape is simply there, or the next one is
     if (still) this.at = Math.round(place);
-    else go(this as unknown as { at: number }, "at", place, 9, 0.0015);
+    else {
+      // after a jump to another section only the last flight is shown
+      if (Math.abs(place - this.at) > 1.5) {
+        this.at = place - Math.sign(place - this.at);
+        this.hop = true;
+      }
+      go(this as unknown as { at: number }, "at", place, this.hop ? 5 : 9, 0.0015);
+      if (this.at === place) this.hop = false;
+    }
 
     // the free dots go on for a while, and then settle down
     this.quiet = busy ? 0 : this.quiet + dt;
